@@ -14,41 +14,8 @@
     [3, 'Full', 'Turns every task into a structured prompt: the goal, numbered steps, context and what not to change.'],
   ];
 
-  // A stepped slider: drag or click a stop, arrow keys move one step. stops is [[value, label, description], ...].
-  function scaleSlider(stops, value, set) {
-    const lo = stops[0][0], hi = stops[stops.length - 1][0], span = hi - lo;
-    const scale = h('div', { class: 'scale' },
-      h('div', { class: 'scale-track' }, h('div', { class: 'scale-fill' }), h('div', { class: 'scale-knob' })),
-      h('div', { class: 'scale-stops' }, ...stops.map(([v, l]) => {
-        const b = h('button', { class: `scale-stop${value === v ? ' on' : ''}`, type: 'button' }, l);
-        b.addEventListener('click', () => set(v));
-        return b;
-      })));
-    scale.lastChild.style.gridTemplateColumns = `repeat(${stops.length}, 1fr)`;
-    // the CSS places the knob on a 0 to 3 scale
-    const pos = (v) => ((v - lo) / span) * 3;
-    scale.style.setProperty('--pos', pos(value));
-    const track = scale.querySelector('.scale-track');
-    track.tabIndex = 0;
-    track.setAttribute('role', 'slider');
-    track.setAttribute('aria-valuemin', String(lo)); track.setAttribute('aria-valuemax', String(hi)); track.setAttribute('aria-valuenow', String(value));
-    const valueAt = (x) => { const r = track.getBoundingClientRect(); return lo + Math.min(1, Math.max(0, (x - r.left) / r.width)) * span; };
-    const commit = (v) => { const n = Math.round(v); scale.classList.remove('dragging'); scale.style.setProperty('--pos', pos(n)); if (n !== value) set(n); };
-    track.addEventListener('pointerdown', (e) => {
-      track.setPointerCapture(e.pointerId);
-      scale.classList.add('dragging');
-      scale.style.setProperty('--pos', pos(valueAt(e.clientX)));
-      const move = (ev) => scale.style.setProperty('--pos', pos(valueAt(ev.clientX)));
-      const up = (ev) => { track.removeEventListener('pointermove', move); track.removeEventListener('pointerup', up); commit(valueAt(ev.clientX)); };
-      track.addEventListener('pointermove', move);
-      track.addEventListener('pointerup', up);
-    });
-    track.addEventListener('keydown', (e) => {
-      const d = { ArrowLeft: -1, ArrowDown: -1, ArrowRight: 1, ArrowUp: 1 }[e.key];
-      if (d) { e.preventDefault(); commit(Math.min(hi, Math.max(lo, value + d))); }
-    });
-    return scale;
-  }
+  // A level picker: the stops side by side, the one in use highlighted. stops is [[value, label, description], ...].
+  const levels = (stops, value, set) => UI.seg(stops.map(([v, l]) => ({ value: v, label: l })), value, set);
 
   function styleRow(cfg, st) {
     const active = st.id === cfg.formatting.style;
@@ -135,16 +102,14 @@
       const ruleList = ruleEditor('writing', () => App.cfg().formatting.rules || [], setRules);
       root.append(UI.section('Rules', 'Your own instructions, followed every time.', ruleList));
 
-      // intensity
+      // how much is rewritten, and (with Better prompts on) how much prompts are reshaped: one row each, the level picked
+      // on the right and what it does underneath
       const cur = INTENSITY[f.intensity] || INTENSITY[1];
-      root.append(UI.section('How much to rewrite', null, h('div', { class: 'card pad' },
-        scaleSlider(INTENSITY, f.intensity, (n) => App.set('formatting.intensity', n, { render: true })), h('p', { class: 'scale-desc' }, cur[2]))));
-      if (f.betterPrompts !== false) {
-        const level = f.betterPromptsLevel || 2;
-        root.append(UI.section('How much to improve prompts', 'For text going to an AI, with Better prompts on.', h('div', { class: 'card pad' },
-          scaleSlider(PROMPTING, level, (n) => App.set('formatting.betterPromptsLevel', n, { render: true })),
-          h('p', { class: 'scale-desc' }, (PROMPTING.find(([v]) => v === level) || PROMPTING[1])[2]))));
-      }
+      const level = f.betterPromptsLevel || 2;
+      root.append(UI.section('Rewriting', 'How much Murmint changes what you say.', UI.card(
+        UI.row('How much to rewrite', cur[2], levels(INTENSITY, f.intensity, (n) => App.set('formatting.intensity', n, { render: true }))),
+        f.betterPrompts !== false ? UI.row('How much to improve prompts', `For text going to an AI. ${(PROMPTING.find(([v]) => v === level) || PROMPTING[1])[2]}`,
+          levels(PROMPTING, level, (n) => App.set('formatting.betterPromptsLevel', n, { render: true }))) : '')));
 
       // switches
       const opt = (ic, title, desc, ctl) => h('div', { class: 'opt' }, h('span', { class: 'opt-ic' }, icon(ic)), h('div', { class: 'grow' }, h('div', { class: 't' }, title), desc ? h('div', { class: 'd' }, desc) : ''), ctl);
@@ -157,7 +122,7 @@
         opt('note', 'Email formatting', 'Greeting, paragraphs and sign-off.', UI.toggle(f.emailFormat, (v) => App.set('formatting.emailFormat', v))),
         opt('sparkle', 'Auto-detect', 'Adds new lines, paragraphs and lists where they belong.', UI.toggle(f.autoLists, (v) => App.set('formatting.autoLists', v))),
         opt('bolt', 'Better prompts', 'Clear prompts for AI apps.', UI.toggle(f.betterPrompts !== false, (v) => App.set('formatting.betterPrompts', v, { render: true }))),
-        f.betterPrompts !== false ? opt('history', 'Advanced prompting', 'Uses your recent AI chat for context.', UI.toggle(!!f.advancedPrompts, (v) => App.set('formatting.advancedPrompts', v))) : '',
+
         opt('check', 'Grammar polish', 'Fixes small slips.', UI.toggle(f.grammar, (v) => App.set('formatting.grammar', v))),
         humanizer = opt('wand', 'Humanizer', 'Removes stock AI phrasing.',
           UI.seg([{ value: 'off', label: 'Off' }, { value: 'light', label: 'Light' }, { value: 'strong', label: 'Strong' }], f.humanize, (v) => { humanizer.classList.toggle('lit', v !== 'off'); App.set('formatting.humanize', v); })))));

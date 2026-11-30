@@ -48,10 +48,14 @@
 
     enter(els) {
       if (calm() || !els.length) return;
-      els.forEach((el, i) => el.animate(
-        [{ opacity: 0, transform: 'translateY(14px)', filter: 'blur(6px)' }, { opacity: 1, transform: 'none', filter: 'blur(0)' }],
-        { duration: 560, delay: 60 + i * 55, easing: OUT, fill: 'backwards' },
-      ));
+      // blurring a tall block (a whole list) is slow enough to stutter, so those only fade and rise
+      els.forEach((el, i) => {
+        const blur = el.offsetHeight < 320;
+        el.animate(
+          [{ opacity: 0, transform: 'translateY(14px)', ...(blur && { filter: 'blur(6px)' }) }, { opacity: 1, transform: 'none', ...(blur && { filter: 'blur(0)' }) }],
+          { duration: 560, delay: 60 + i * 55, easing: OUT, fill: 'backwards' },
+        );
+      });
     },
 
     split(el) {

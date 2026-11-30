@@ -21,10 +21,9 @@
     return hr < 18 ? 'Good afternoon' : 'Good evening';
   }
 
-  // one stat: an icon tile, a label, a big number with its unit, and a quiet line under it
-  const cell = (ic, k, v, unit, note) =>
-    h('div', { class: 'stat-card' }, h('div', { class: 'k' }, h('span', { class: 'sic' }, icon(ic)), k),
-      h('div', { class: 'v' }, v, unit && h('small', null, unit)), note && h('div', { class: 'n' }, note));
+  // one stat: a label, a big number with its unit, and a quiet line under it
+  const cell = (k, v, unit, note) =>
+    h('div', { class: 'stat-card' }, h('div', { class: 'k' }, k), h('div', { class: 'v' }, v, unit && h('small', null, unit)), note && h('div', { class: 'n' }, note));
 
   function recentRow(e) {
     const sec = Math.round(e.sec || 0);
@@ -88,12 +87,12 @@
         style: { height: `${4 + (d.words / max) * 20}px`, transformOrigin: '50% 100%' },
         title: `${d.day}: ${nf.format(d.words)} words`,
       })));
-      const weekCell = cell('chart', 'This week', nf.format(weekWords), '', 'words in the last 7 days');
+      const weekCell = cell('This week', nf.format(weekWords), 'words', '');
       weekCell.append(spark);
       strip.append(
-        cell('mic', 'Words today', nf.format(today), '', `${nf.format(u.month.words)} this month`),
-        cell('bolt', 'Time saved', saved[0], saved[1], 'compared with typing'),
-        cell('clock', 'Speaking pace', u.wpmSpoken ? Math.round(u.wpmSpoken) : '-', 'wpm', 'typing is about 40'),
+        cell('Words today', nf.format(today), '', `${nf.format(u.month.words)} this month`),
+        cell('Time saved', saved[0], saved[1], 'compared to typing'),
+        cell('Speaking pace', u.wpmSpoken ? Math.round(u.wpmSpoken) : '-', 'wpm', 'typing is about 40'),
         weekCell);
       if (!window.Motion) return;
       const vals = strip.querySelectorAll('.v');
@@ -113,9 +112,10 @@
       const ready = App.anyReady();
       const date = new Date().toLocaleDateString([], { weekday: 'long', month: 'long', day: 'numeric' });
 
+      const first = (App.S.account?.name || '').trim().split(/\s+/)[0];
       root.append(h('div', { class: 'home-top' },
-        h('div', null, h('h1', null, greeting() + '.'), h('p', null, date)),
-        h('div', { class: 'home-hint' }, 'Hold', UI.kbds(cfg.hotkeys.dictate), 'to dictate')));
+        h('div', null, h('h1', null, `${greeting()}${first ? `, ${first}` : ''}.`),
+          h('p', null, `${date}. Hold`, UI.kbds(cfg.hotkeys.dictate), 'anywhere to dictate.'))));
 
       if (!ready) {
         root.append(h('div', { class: 'banner', style: { marginTop: '24px' } }, icon('key'),
@@ -132,19 +132,19 @@
       const recent = h('div', { class: 'recent' });
       if (hist.length) hist.slice(0, 6).forEach((e) => recent.append(recentRow(e)));
       else recent.append(UI.empty('mic', 'Your dictations will show up here.'));
-      const left = h('div', { class: 'hcard' },
-        h('div', { class: 'hcard-head' }, h('h2', null, 'Recent'), hist.length ? UI.btn('Open History', { variant: 'ghost sm', onClick: () => App.nav('history') }) : null),
+      const left = h('div', null,
+        h('div', { class: 'blk-head' }, h('h2', null, 'Recent'), hist.length ? UI.btn('Open History', { variant: 'ghost sm', onClick: () => App.nav('history') }) : null),
         recent);
 
       const style = cfg.styles.find((x) => x.id === cfg.formatting.style) || cfg.styles[0] || { name: 'Natural', description: '' };
-      const styleCard = h('div', { class: 'hcard style-card' },
-        h('div', { class: 'hcard-head' }, h('h2', null, 'Active style')),
-        h('b', { class: 'style-name' }, style.name),
-        h('p', null, style.description || 'Your speech, cleaned up and formatted.'),
-        UI.select(cfg.styles.map((x) => ({ value: x.id, label: x.name })), cfg.formatting.style, (v) => App.set('formatting.style', v, { render: true }), 'w-full'));
+      const styleCard = h('div', null, h('div', { class: 'blk-head' }, h('h2', null, 'Active style')),
+        h('div', { class: 'side-card' },
+          h('b', { class: 'style-name' }, style.name),
+          h('p', null, style.description || 'Your speech, cleaned up and formatted.'),
+          UI.select(cfg.styles.map((x) => ({ value: x.id, label: x.name })), cfg.formatting.style, (v) => App.set('formatting.style', v, { render: true }), 'w-full')));
 
       const micRow = check('Microphone', true, h('span', { class: 'r' }, 'Checking…'));
-      const checks = h('div', { class: 'hcard checks' }, h('div', { class: 'hcard-head' }, h('h2', null, 'Setup')),
+      const checks = h('div', { class: 'side-card' },
         micRow,
         check('AI provider', ready, ready ? h('span', { class: 'r' }, 'Connected') : h('button', { class: 'lnk', on: { click: () => App.nav('models') } }, 'Set up')),
         h('div', { class: 'chk lang' }, h('span', null, 'Spoken language'),
@@ -153,17 +153,8 @@
         if (micRow.isConnected) micRow.replaceWith(check('Microphone', d.ok, h('span', { class: 'r' }, d.ok ? 'Ready' : 'Not found')));
       }).catch(() => { });
 
-      // this month's spend, in one small card
-      const usage = h('div', { class: 'hcard usage-mini' }, h('div', { class: 'hcard-head' }, h('h2', null, 'This month'),
-        UI.btn('Reset', { variant: 'ghost sm', onClick: () => UI.confirm('Reset all usage statistics?', 'Reset').then((ok) => { if (ok) api.resetUsage().then(() => App.render()); }) })));
-      api.usage().then((u) => {
-        if (!usage.isConnected) return;
-        const audioMin = Object.values(u.byModel || {}).reduce((n, v) => n + (v.audioSec || 0), 0) / 60;
-        const fig = (v, k) => h('div', null, h('b', null, v), h('span', null, k));
-        usage.append(h('div', { class: 'usage-figs' }, fig(UI.money(u.month.cost), 'cost (estimate)'), fig(nf.format(u.month.requests || 0), 'requests'), fig(`${audioMin.toFixed(1).replace(/\.0$/, '')} min`, 'audio')));
-      });
-
-      root.append(h('div', { class: 'home-cols' }, left, h('div', { class: 'home-side' }, styleCard, checks, usage)));
+      root.append(h('div', { class: 'home-cols' }, left, h('div', { class: 'home-side' }, styleCard,
+        h('div', null, h('div', { class: 'blk-head' }, h('h2', null, 'Setup')), checks))));
     },
   };
 })();

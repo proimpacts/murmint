@@ -33,8 +33,8 @@ A few details behind the boxes:
 - A live speech model gets the audio over a WebSocket while you talk. Otherwise it is sent in pieces, split at natural pauses.
 - When the pieces are joined, a pause under 1.6 s becomes a comma and a longer one is a possible new sentence.
 - The local rules cover fillers, spoken commands, corrections, lists, punctuation and words to avoid.
-- The vocabulary check applies fixed sound-alike rules first. Then the formatting model may swap in only the terms you listed.
-- The router tries the best model you have set up first, speed breaks ties, and the rest are fallbacks.
+- The vocabulary check applies fixed sound-alike rules first. Then the formatting model may swap in only the terms you listed. When it fixes the same mishearing more than once, that sound-alike is learned and fixed locally from then on; learned ones fade if they stop being heard.
+- The router tries the best model you have set up first, speed breaks ties, and the rest are fallbacks. A model you pick yourself goes first, then models like it (same level, similar price), then the cheapest.
 - The formatting model handles grammar, layout, style and your rules. If its reply isn't your words any more, the local result is used.
 - While you hold the shortcut, Murmint finds the app in front. If you added that app on the Apps page, its style, strength and notes go to the formatting model. Any other app uses your Writing style.
 - The text is pasted with Ctrl+V and your clipboard is put back afterwards.
@@ -115,12 +115,12 @@ In Automatic mode the router gives every dictation the best model you have set u
 
 | Rule | Description |
 |---|---|
-| Speech | English-only models are used only for English. The rest are ranked by quality. |
+| Speech | English-only models are used only for English. The rest are ranked by quality. A model that hears only silence ([BLANK_AUDIO]) ends the dictation with E_BLANK_AUDIO. |
 | Quality | Each model is Basic, Good or Best, and you can change that in its provider card. The best level goes first. |
 | Speed | Between models of the same level, the one answering fastest goes first. |
-| Fallbacks | If a model fails or times out, the next one takes over. |
+| Fallbacks | If a model fails or times out, the next one takes over. After a model you picked, similar models come first, then the cheapest. |
 | AI formatting off | No model is used. Only the local rules run, and nothing leaves your PC. |
 
-The Home page shows the words you dictated, your speaking pace and the estimated cost per month.
+The Home page shows the words you dictated, the time saved compared to typing, your speaking pace and the last seven days.
 
 [Back to the README](../README.md)

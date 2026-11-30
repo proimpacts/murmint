@@ -187,7 +187,8 @@ pub fn rare_words(text: &str) -> Vec<(String, String)> {
 
 /// Notes the unusual words in a finished dictation. Returns true when the saved state changed.
 pub fn notice(personal: &mut Value, text: &str) -> bool {
-    let known: Vec<String> = vocab::entries(personal).iter().map(|e| e.term.to_lowercase()).collect();
+    // your words, and the ways you say them, are not suggested again
+    let known: Vec<String> = vocab::entries(personal).iter().flat_map(|e| std::iter::once(e.term.to_lowercase()).chain(e.sounds.iter().map(|s| s.to_lowercase()))).collect();
     let dismissed: Vec<String> = personal["vocabDismissed"]
         .as_array()
         .map(|a| a.iter().filter_map(|x| x.as_str().map(|s| s.to_lowercase())).collect())

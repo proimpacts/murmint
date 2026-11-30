@@ -235,11 +235,6 @@ main::before {
 .tier.t-best, .tier.t-capable { background: var(--accent-soft); color: var(--accent-text); }
 .mprice { font-size: 12px; color: var(--text-3); text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 
-.backups { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--line); font-size: 12.5px; }
-.backups .chip { height: 28px; font-size: 12.5px; }
-.backups .chip b { width: 18px; height: 18px; border-radius: 50%; display: grid; place-items: center; background: var(--surface-3); font-size: 10.5px; }
-.backups .chip button .ic { width: 12px; height: 12px; }
-.backup-add.select, .backup-add .select { height: 28px; font-size: 12.5px; border-radius: 999px; }
 .longtext { margin-top: 14px; padding: 14px 16px; border-radius: 14px; background: var(--surface-2); font-size: 13px; }
 :root[data-theme='light'] .longtext { background: var(--surface); }
 .longtext b { display: block; font-weight: 600; } .longtext span { display: block; color: var(--text-3); font-size: 12.5px; margin-top: 2px; }
@@ -289,16 +284,6 @@ main::before {
 .rule-new { flex: 1; border: 0; background: none; outline: none; font: inherit; font-size: 13.5px; color: var(--text); padding: 4px 6px; }
 .rule-new::placeholder { color: var(--text-3); }
 
-.scale { --pos: 1; padding: 6px 4px 0; }
-.scale-track { position: relative; height: 6px; margin: 10px 12px 0; border-radius: 99px; background: var(--surface-3); }
-.scale-fill { position: absolute; left: 0; top: 0; bottom: 0; width: calc(var(--pos) / 3 * 100%); border-radius: inherit; background: linear-gradient(90deg, color-mix(in srgb, var(--accent) 50%, transparent), var(--accent)); transition: width 420ms var(--spring); }
-.scale-knob { position: absolute; top: 50%; left: calc(var(--pos) / 3 * 100%); width: 20px; height: 20px; margin: -10px 0 0 -10px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 4px var(--accent), 0 4px 14px -2px color-mix(in srgb, var(--accent) 60%, transparent); transition: left 420ms var(--spring); }
-.scale-stops { display: grid; grid-template-columns: repeat(4, 1fr); margin-top: 14px; }
-.scale-stop { appearance: none; border: 0; background: none; font: inherit; font-size: 13px; font-weight: 550; color: var(--text-3); cursor: pointer; padding: 6px 0; border-radius: 8px; transition: color 160ms; }
-.scale-stop:first-child { text-align: left; } .scale-stop:last-child { text-align: right; }
-.scale-stop:hover { color: var(--text); }
-.scale-stop.on { color: var(--accent-text); font-weight: 650; }
-.scale-desc { margin: 12px 0 0; padding-top: 14px; border-top: 1px solid var(--line); color: var(--text-2); font-size: 13px; animation: rise 300ms var(--out); }
 
 .opts { padding: 4px 6px !important; }
 .opt { display: flex; align-items: center; gap: 14px; padding: 14px 14px; border-radius: 12px; transition: background-color 160ms ease; }
@@ -336,12 +321,6 @@ main::before {
 .key-modal .mt3 { margin-top: 6px; }
 .key-modal .btn { height: 34px; }
 .key-modal > p.muted { margin: 4px 0 0 !important; font-size: 11.5px !important; }
-.scale-track { cursor: pointer; touch-action: none; height: 8px; }
-.scale-track::before { content: ''; position: absolute; inset: -12px 0; } /* a bigger area to grab */
-.scale-track:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--accent-soft); }
-.scale-knob { cursor: grab; }
-.scale.dragging .scale-knob { cursor: grabbing; transform: scale(1.15); }
-.scale.dragging .scale-fill, .scale.dragging .scale-knob { transition: none; }
 /* no divider lines between the rows of a group; the spacing and hover separate them */
 .opts { display: flex; flex-direction: column; gap: 2px; padding: 6px !important; }
 .opt.lit .opt-ic { background: var(--accent-soft); color: var(--accent-text); }
@@ -355,7 +334,8 @@ main::before {
 .hsearch input { flex: 1; border: 0; background: none; outline: none; font: inherit; color: var(--text); }
 .hday { margin: 24px 0 4px; padding: 4px 2px; font-size: 12px; font-weight: 650; letter-spacing: .04em; text-transform: uppercase; color: var(--text-3); }
 .hlist { display: flex; flex-direction: column; gap: 4px; }
-.hrow { display: flex; align-items: flex-start; gap: 14px; padding: 14px 16px; border-radius: 16px; cursor: pointer; transition: background-color 180ms ease, opacity 220ms ease, transform 260ms var(--spring); animation: rise 360ms var(--out) both; }
+.hrow { display: flex; align-items: flex-start; gap: 14px; padding: 14px 16px; border-radius: 16px; cursor: pointer; transition: background-color 180ms ease, opacity 220ms ease, transform 260ms var(--spring); animation: rise 220ms var(--out) both; }
+.hrow.seen { animation: none; } /* already on screen: only a new entry pops in */
 .hrow:hover { background: var(--surface); }
 :root[data-theme='light'] .hrow:hover { background: #fff; box-shadow: 0 0 0 1px var(--line); }
 .hrow.leaving { opacity: 0; transform: translateX(16px); }
@@ -366,7 +346,7 @@ main::before {
 .hmeta { display: flex; align-items: center; gap: 10px; font-size: 12px; color: var(--text-3); margin-bottom: 4px; }
 .hmeta time { font-variant-numeric: tabular-nums; font-weight: 600; color: var(--text-2); }
 .htext { font-size: 14.5px; line-height: 1.6; white-space: pre-wrap; word-break: break-word; }
-.hraw { margin-top: 10px; padding: 10px 12px; border-radius: 12px; background: var(--surface-2); color: var(--text-2); font-size: 13px; white-space: pre-wrap; animation: rise 260ms var(--out); }
+.hraw { margin-top: 10px; padding: 10px 12px; border-radius: 12px; background: var(--surface-2); color: var(--text-2); font-size: 13px; white-space: pre-wrap; }
 .hraw span { display: block; font-size: 11px; font-weight: 650; letter-spacing: .04em; text-transform: uppercase; color: var(--text-3); margin-bottom: 4px; }
 .hacts { display: flex; gap: 2px; opacity: 0; transform: translateX(6px); transition: opacity 180ms ease, transform 260ms var(--spring); }
 .hrow:hover .hacts, .hrow:focus-within .hacts { opacity: 1; transform: none; }
@@ -492,7 +472,7 @@ main::before {
 .mjob-seg { align-self: flex-start; }
 .mjob-desc { margin: -4px 2px 0; color: var(--text-3); font-size: 12.5px; }
 .mjob .m1 { margin-top: 2px; }
-.mjob .backups, .mjob .longtext { margin-top: 0; }
+.mjob .longtext { margin-top: 0; }
 .m1-ic { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 9px; background: var(--surface-3); color: var(--text-2); flex: none; }
 .m1-ic .ic { width: 16px; height: 16px; }
 .onb-rec { appearance: none; display: flex; flex-direction: column; align-items: center; gap: 10px; min-width: 300px; margin: 0 auto 12px; padding: 22px 28px 14px; border: 1px dashed var(--line-strong); border-radius: 12px; background: var(--surface); color: var(--text); font: inherit; cursor: pointer; transition: border-color var(--dur), background-color var(--dur), box-shadow var(--dur); }

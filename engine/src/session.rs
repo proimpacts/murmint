@@ -31,6 +31,15 @@ fn locked() -> bool {
     false
 }
 
+/// What Whisper writes, exactly, when it heard only silence.
+const BLANK_AUDIO: &str = "[BLANK_AUDIO]";
+/// The error code shown and logged for it.
+const BLANK_AUDIO_ERROR: &str = "E_BLANK_AUDIO";
+
+fn is_blank_audio(raw: &str) -> bool {
+    raw.trim() == BLANK_AUDIO
+}
+
 fn hallucination(s: &str) -> bool {
     crate::re!(r"(?i)^(thanks? you( so much)?( for (watching|listening))?|thanks for watching|you|bye|\.|okay|so)[.!\s]*$").is_match(s.trim()).unwrap_or(false)
 }
@@ -690,6 +699,15 @@ pub(crate) async fn translate(raw: &str, target: &str) -> Result<String, String>
 #[cfg(test)]
 mod translate_tests {
     use super::*;
+    #[test]
+    fn only_the_exact_blank_audio_token_counts_as_silence() {
+        assert!(is_blank_audio("[BLANK_AUDIO]"));
+        assert!(is_blank_audio("  [BLANK_AUDIO]\n"));
+        for other in ["[blank_audio]", "[Blank_Audio]", "[BLANK AUDIO]", "BLANK_AUDIO", "[blank audio]", "[BLANK_AUDIO] hello", "(BLANK_AUDIO)"] {
+            assert!(!is_blank_audio(other), "{other}");
+        }
+    }
+
     #[test]
     fn long_text_is_cut_into_pieces_that_keep_every_word() {
         let para = |n: usize| format!("Paragraph {n}. ") + &"word ".repeat(150);
@@ -1466,6 +1484,15 @@ pub async fn preview(sid: u64, wav: Vec<u8>, duration_sec: f64) -> String {
 }
 
 fn handle_raw(sid: u64, raw: &str, sec: f64, r: Option<String>, cost: f64, gap_ms: Option<u64>) {
+    // silence: nothing is typed, and if nothing else was said the pill shows the error code
+    if is_blank_audio(raw) {
+        eprintln!("dictation {BLANK_AUDIO_ERROR}: the speech model heard only silence ({BLANK_AUDIO})");
+        let mut g = s();
+        if current(&g, sid) {
+            g.skip_msg = Some(format!("No speech detected ({BLANK_AUDIO_ERROR})"));
+        }
+        return;
+    }
     let personal = core::get().store.lock().unwrap().config["personal"].clone();
     let raw = crate::learn::strip_vocab_echo(raw, &personal);
     if raw.is_empty() {
@@ -1476,8 +1503,10 @@ fn handle_raw(sid: u64, raw: &str, sec: f64, r: Option<String>, cost: f64, gap_m
         return;
     }
     if let Some(term) = parse_vocab_command(&raw) {
-        add_vocab(&term);
-        let n = format!("Added {term} to your vocabulary");
+        let n = match add_vocab(&term) {
+            crate::vocab::Added::Respelled(old) => format!("{old} is now spelled {term}"),
+            _ => format!("Added {term} to your vocabulary"),
+        };
         g.notice = Some(n.clone());
         drop(g);
         core::changed("config");
@@ -1491,20 +1520,15 @@ fn handle_raw(sid: u64, raw: &str, sec: f64, r: Option<String>, cost: f64, gap_m
     }
 }
 
-fn add_vocab(term: &str) {
-    {
-        let mut st = core::get().store.lock().unwrap();
-        let exists = st.config["personal"]["vocabulary"].as_array().is_some_and(|v| {
-            v.iter().any(|e| e["term"].as_str().is_some_and(|t| t.eq_ignore_ascii_case(term)))
-        });
-        if !exists {
-            let entry = json!({ "id": uuid::Uuid::new_v4().to_string(), "term": term, "sounds": [], "note": "voice" });
-            if let Some(v) = st.config["personal"]["vocabulary"].as_array_mut() {
-                v.push(entry);
-            }
-            st.touch("config.json");
-        }
+// A word that sounds like one you already have, spelled differently, changes that word's spelling.
+fn add_vocab(term: &str) -> crate::vocab::Added {
+    let mut st = core::get().store.lock().unwrap();
+    let mut personal = st.config["personal"].clone();
+    let added = crate::vocab::add_or_respell(&mut personal, term, uuid::Uuid::new_v4().to_string(), crate::store::now_ms() as u64);
+    if added != crate::vocab::Added::Known {
+        st.set("personal.vocabulary", personal["vocabulary"].clone());
     }
+    added
 }
 
 async fn flush(sid: u64) {

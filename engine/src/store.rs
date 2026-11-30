@@ -24,7 +24,7 @@ fn drop_extension_leftovers(cfg: &mut Value) {
             }
         }
     }
-    let from_extension = |x: &Value| x.get("ext").is_some();
+    let from_extension = |x: &Value| x.get("ext").is_some() || x.get("extension").is_some();
     let mut removed_styles = vec![];
     if let Some(styles) = cfg["styles"].as_array_mut() {
         styles.retain(|s| {
@@ -66,7 +66,9 @@ fn drop_extension_leftovers(cfg: &mut Value) {
         cfg["insertion"]["method"] = json!("paste");
     }
     if let Some(i) = cfg["insertion"].as_object_mut() {
-        i.remove("typeDelayMs");
+        for key in ["typeDelayMs", "typewriter", "typeSpeed"] {
+            i.remove(key);
+        }
     }
 }
 
@@ -322,6 +324,7 @@ impl Store {
         let old = saved["formatting"]["customInstruction"].as_str().unwrap_or("").trim().to_string();
         if let Some(f) = cfg["formatting"].as_object_mut() {
             f.remove("customInstruction");
+            f.remove("advancedPrompts"); // a removed setting
             if !old.is_empty() && f.get("rules").and_then(|r| r.as_array()).map_or(true, |a| a.is_empty()) {
                 f.insert(
                     "rules".into(),
@@ -330,6 +333,8 @@ impl Store {
             }
         }
         drop_extension_leftovers(&mut cfg);
+        // ways of saying your words that haven't been heard for months are forgotten
+        crate::vocab::forget_faded(&mut cfg["personal"], now_ms() as u64);
         cfg["dictation"]["streaming"] = json!(false);
         // no longer settings: always on
         cfg["formatting"]["removeFillers"] = json!(true);
@@ -701,19 +706,19 @@ mod tests {
     #[test]
     fn what_an_old_extension_left_behind_is_cleaned_up() {
         let saved = json!({
-            "insertion": { "method": "type", "typeDelayMs": 30, "trailingSpace": true },
+            "insertion": { "method": "type", "typeDelayMs": 30, "typewriter": true, "typeSpeed": "fast", "trailingSpace": true },
             "extensions": { "installed": [{ "id": "typewriter", "prev": { "insertion.method": "clipboard" } }] },
-            "styles": [{ "id": "ext_calm_0", "ext": "calm" }],
+            "styles": [{ "id": "ext_calm_0", "ext": "calm" }, { "id": "ext-tone-pack-0", "extension": "tone-pack" }],
             "formatting": { "style": "ext_calm_0", "rules": [{ "id": "ext_calm_0", "text": "x", "ext": "calm" }, { "id": "mine", "text": "y" }] },
             "appProfiles": [{ "id": "discord", "style": "ext_calm_0", "ext": "calm", "extPrev": "casual" }]
         });
         let mut cfg = deep_merge(&defaults(), &saved);
         drop_extension_leftovers(&mut cfg);
         assert_eq!(cfg["insertion"]["method"], "clipboard");
-        assert!(cfg["insertion"].get("typeDelayMs").is_none());
+        assert!(["typeDelayMs", "typewriter", "typeSpeed"].iter().all(|k| cfg["insertion"].get(*k).is_none()));
         assert_eq!(cfg["insertion"]["trailingSpace"], true);
         assert!(cfg.get("extensions").is_none());
-        assert!(cfg["styles"].as_array().unwrap().iter().all(|s| s.get("ext").is_none()));
+        assert!(cfg["styles"].as_array().unwrap().iter().all(|s| s.get("ext").is_none() && s.get("extension").is_none()));
         assert_eq!(cfg["formatting"]["style"], "natural");
         assert_eq!(cfg["formatting"]["rules"].as_array().unwrap().len(), 1);
         let discord = cfg["appProfiles"].as_array().unwrap().iter().find(|p| p["id"] == "discord").unwrap();
@@ -977,6 +982,15 @@ mod tests {
         let openai2 = s2.provider("openai").unwrap();
         assert!(!openai2["models"].as_array().unwrap().iter().any(|m| m["id"] == removed_id));
         let _ = std::fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    fn the_removed_advanced_prompting_setting_is_dropped() {
+        let d = tmp();
+        std::fs::write(d.join("config.json"), json!({ "formatting": { "advancedPrompts": true, "betterPrompts": true } }).to_string()).unwrap();
+        let s = Store::open(&d);
+        assert!(s.config["formatting"].get("advancedPrompts").is_none());
+        assert_eq!(s.config["formatting"]["betterPrompts"], true, "the setting next to it stays");
     }
 
     #[test]

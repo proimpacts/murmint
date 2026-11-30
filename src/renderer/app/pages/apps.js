@@ -54,38 +54,44 @@
     return bits.join(', ');
   }
 
+  // One app, like a provider on the Models page: a row with its switch, which opens to show the app's settings.
   function appRow(cfg, p) {
     const ov = overrideOf(p.id);
     const off = ov.enabled === false;
+    const open = editId === p.id;
     const styleOptions = [
       { value: '', label: `Default (${fallbackStyle(cfg, p)})` },
       ...cfg.styles.map((s) => ({ value: s.id, label: s.name })),
     ];
-    const row = h('div', { class: 'row' },
-      h('div', { class: 'grow app-id' }, appIcon(p),
-        h('div', null, h('div', { class: 't' }, p.name, off && UI.badge('Off')), h('div', { class: 'd' }, summary(cfg, p)))),
-      h('div', { class: 'ctl' },
-        off ? null : UI.select(styleOptions, ov.style && cfg.styles.some((x) => x.id === ov.style) ? ov.style : '', (v) => setOverride(p.id, 'style', v, true)),
-        UI.btn(editId === p.id ? 'Done' : 'Edit', { variant: 'ghost sm', onClick: () => { editId = editId === p.id ? null : p.id; App.render(); } })));
-    if (editId !== p.id) return [row];
+    const toggle = UI.toggle(!off, (v) => setOverride(p.id, 'enabled', v, true), `${p.name} settings`);
+    const row = h('div', { class: `mline${open ? ' open' : ''}`, role: 'button', tabindex: 0, 'aria-expanded': String(open) },
+      appIcon(p),
+      h('div', { class: 'grow' }, h('b', null, p.name), h('span', null, summary(cfg, p))),
+      toggle,
+      h('span', { class: 'chev' }, window.icon('chevron')));
+    const flip = () => { editId = open ? null : p.id; App.render(); };
+    row.addEventListener('click', (e) => { if (!toggle.contains(e.target)) flip(); });
+    row.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target === row) flip(); });
+    if (!open) return [row];
 
     const saveNotes = UI.debounce((v) => setOverride(p.id, 'instruction', v));
     const programs = (p.process || []).join(', ') || 'anything with a matching window title';
-    const panel = h('div', { class: 'row stack' },
-      UI.row('Use these settings', 'Turn off to make this app follow your default writing style.',
-        UI.toggle(!off, (v) => setOverride(p.id, 'enabled', v, true), `${p.name} settings`)),
+    const panel = h('div', { class: 'mmenu app-menu' },
+      UI.row('Writing style', 'How Murmint writes in this app.',
+        UI.select(styleOptions, ov.style && cfg.styles.some((x) => x.id === ov.style) ? ov.style : '', (v) => setOverride(p.id, 'style', v, true), 'w-md')),
       UI.row('Strength', 'How much gets rewritten in this app. Default follows Writing.',
         UI.select(STRENGTH, typeof ov.intensity === 'number' ? String(ov.intensity) : '',
-          (v) => setOverride(p.id, 'intensity', v === '' ? null : Number(v), true))),
-      h('div', { class: 'd' }, 'Notes for this app. Murmint is told these every time it writes here. Leave empty to keep the built-in note.'),
-      UI.textarea({ value: ov.instruction || '', placeholder: p.instruction || 'e.g. Keep it short. No sign-off.', rows: 3,
-        onInput: (v) => saveNotes(v) }),
-      h('div', { class: 'd' }, 'Rules for this app. They are followed here on top of your rules from Writing.'),
-      window.ruleEditor(`app-${p.id}`, () => overrideOf(p.id).rules || [], (list, render) => setOverride(p.id, 'rules', list, render)),
+          (v) => setOverride(p.id, 'intensity', v === '' ? null : Number(v), true), 'w-md')),
+      h('div', { class: 'row stack' },
+        h('div', null, h('div', { class: 't' }, 'Notes'), h('div', { class: 'd' }, 'Murmint is told these every time it writes here. Leave empty to keep the built-in note.')),
+        UI.textarea({ value: ov.instruction || '', placeholder: p.instruction || 'e.g. Keep it short. No sign-off.', rows: 3, onInput: (v) => saveNotes(v) })),
+      h('div', { class: 'row stack' },
+        h('div', null, h('div', { class: 't' }, 'Rules'), h('div', { class: 'd' }, 'Followed here on top of your rules from Writing.')),
+        window.ruleEditor(`app-${p.id}`, () => overrideOf(p.id).rules || [], (list, render) => setOverride(p.id, 'rules', list, render))),
       UI.row('Only use these notes and rules', 'Turn on to leave out your rules from Writing in this app, so only the notes and rules above apply.',
         UI.toggle(ov.overrideRules === true, (v) => setOverride(p.id, 'overrideRules', v), `${p.name} notes only`)),
-      h('div', { class: 'd' }, `Matches: ${programs}`),
-      h('div', { class: 'flex' },
+      h('div', { class: 'mmenu-foot' },
+        h('span', { class: 'muted' }, `Matches: ${programs}`), h('span', { class: 'grow' }),
         UI.btn('Reset to default', { variant: 'ghost sm', onClick: () => { App.set(`appOverrides.${p.id}`, p.custom ? {} : { added: true }, { render: true }); } }),
         UI.btn('Remove from list', { variant: 'ghost danger sm', onClick: async () => {
           if (!(await UI.confirm(`Remove ${p.name}? Murmint goes back to your default style there.`, 'Remove'))) return;
@@ -96,109 +102,92 @@
     return [row, panel];
   }
 
+  // the groups of the app list, in order; browsers are told apart from other "auto" apps by id
+  const BROWSERS = new Set(['chrome', 'edge', 'firefox', 'brave', 'opera', 'vivaldi', 'arc']);
+  const GROUPS = [['chat', 'Chat'], ['email', 'Email'], ['ai', 'AI apps'], ['browser', 'Browsers'], ['code', 'Code'], ['notes', 'Notes and documents'], ['other', 'Other']];
+  const groupOf = (kind, id) => kind === 'chat' ? 'chat' : kind === 'email' ? 'email' : kind === 'prompt' ? 'ai' : kind === 'code' ? 'code'
+    : kind === 'document' || id === 'notepad' ? 'notes' : BROWSERS.has(id) ? 'browser' : 'other';
+
+  // Murmint's own list of apps, grouped; the ones already added are left out. Anything else goes through "Add an app".
   function addAppModal() {
     const cfg = App.cfg();
     const profiles = cfg.appProfiles || [];
     const procsOf = (p) => (p.process || []).map(normProgram);
     const addedProcs = new Set(profiles.filter(isAdded).flatMap(procsOf));
-    const builtinFor = (proc) => profiles.find((p) => !p.custom && procsOf(p).includes(proc));
 
     const entries = [];
-    const popularHere = new Set();
-    const popularEntry = (pr) => {
-      if (popularHere.has(pr.id)) return;
-      popularHere.add(pr.id);
-      const builtin = pr.builtin && profiles.find((p) => p.id === pr.builtin);
-      const done = builtin ? isAdded(builtin) : pr.process.some((q) => addedProcs.has(normProgram(q)));
-      entries.push({ key: `preset:${pr.id}`, group: 'popular', name: pr.name, icon: `../assets/apps/${pr.icon}`, process: pr.process, kind: pr.kind, style: pr.style, builtin, done });
-    };
     for (const pr of PRESETS) {
       const builtin = pr.builtin && profiles.find((p) => p.id === pr.builtin);
-      if (builtin ? isAdded(builtin) : pr.process.some((q) => addedProcs.has(normProgram(q)))) popularEntry(pr);
+      const done = builtin ? isAdded(builtin) : pr.process.some((q) => addedProcs.has(normProgram(q)));
+      if (!done) entries.push({ key: `preset:${pr.id}`, group: groupOf(pr.kind, pr.id), name: pr.name, icon: `../assets/apps/${pr.icon}`, process: pr.process, kind: pr.kind, style: pr.style, builtin });
     }
-    const presetFor = (a) => PRESETS.find((pr) => pr.process.some((q) => normProgram(q) === normProgram(a.process)) || pr.name.toLowerCase() === a.name.toLowerCase());
-    // matched by window title
+    // matched by the window title, in a browser
     for (const p of profiles) {
-      if (!p.custom && !(p.process || []).length) entries.push({ key: `web:${p.id}`, group: 'web', name: p.name, icon: ICONS[p.id] ? `../assets/apps/${ICONS[p.id]}` : null, builtin: p, done: isAdded(p) });
+      if (!p.custom && !(p.process || []).length && !isAdded(p)) entries.push({ key: `web:${p.id}`, group: groupOf(p.kind, p.id), name: p.name, icon: ICONS[p.id] ? `../assets/apps/${ICONS[p.id]}` : null, builtin: p });
     }
 
-    const seen = new Set();
-    let chosen = null;
-    let style = '';
-    let filter = '';
-    let loading = true;
-    const tiles = new Map();
-    const list = h('div', { class: 'app-pick' });
-    const note = h('div', { class: 'd' }, 'Also looking for the apps on your PC…');
-
-    const select = (key) => {
-      chosen = key;
-      tiles.forEach((t, k) => t.classList.toggle('on', k === key));
-    };
-
+    let chosen = null, style = '', filter = '';
+    const items = new Map();
+    const list = h('div', { class: 'apick' });
+    const select = (key) => { chosen = key; items.forEach((el, k) => el.classList.toggle('on', k === key)); };
     const paint = () => {
-      if (!list.isConnected) return;
-      tiles.clear();
-      list.innerHTML = '';
-      const shown = (group) => entries.filter((e) => e.group === group && (!filter || e.name.toLowerCase().includes(filter))).sort(byName);
-      const tile = (e) => {
-        const t = h('button', { type: 'button', class: `app-tile${e.key === chosen ? ' on' : ''}${e.done ? ' done' : ''}`, on: { click: () => { if (!e.done) select(e.key); } } },
-          appIcon({ ...(e.builtin || {}), icon: e.icon }), h('span', { class: 'app-name' }, e.name), e.done ? h('span', { class: 'app-added' }, 'Added') : null);
-        tiles.set(e.key, t);
-        return t;
-      };
-      let any = false;
-      for (const [group, title] of [['popular', 'Popular apps on this PC'], ['pc', 'All apps on this PC'], ['web', 'On the web']]) {
-        const rows = shown(group);
-        if (!rows.length) continue;
-        any = true;
-        list.append(h('div', { class: 'app-pick-head' }, title));
-        rows.forEach((e) => list.append(tile(e)));
-      }
-      if (!any && !loading) list.append(h('div', { class: 'd', style: { padding: '8px 4px', gridColumn: '1 / -1' } }, 'Nothing matches that. Use "Not listed?" below to add it yourself.'));
+      items.clear();
+      const groups = GROUPS.map(([id, title]) => [title, entries.filter((e) => e.group === id && (!filter || e.name.toLowerCase().includes(filter))).sort(byName)]).filter(([, rows]) => rows.length);
+      list.replaceChildren(...groups.flatMap(([title, rows]) => [
+        h('div', { class: 'apick-head' }, title),
+        h('div', { class: 'apick-grid' }, ...rows.map((e) => {
+          const el = h('button', { type: 'button', class: `apick-item${e.key === chosen ? ' on' : ''}`, on: { click: () => select(e.key), dblclick: () => { select(e.key); createFromList(); } } },
+            appIcon({ ...(e.builtin || {}), icon: e.icon }), h('span', { class: 'apick-name' }, e.name), h('span', { class: 'apick-tick' }, window.icon('check')));
+          items.set(e.key, el);
+          return el;
+        })),
+      ]));
+      if (!groups.length) list.append(h('div', { class: 'apick-none' }, filter ? 'Nothing on the list matches that. Use "Add an app" below for anything else.' : 'Every app on the list is already added.'));
     };
-
-    const addFound = (found) => {
-      for (const a of found) {
-        if (seen.has(a.process) || seen.has(a.name.toLowerCase())) continue;
-        seen.add(a.process);
-        seen.add(a.name.toLowerCase());
-        const pr = presetFor(a);
-        if (pr) { popularEntry(pr); continue; }
-        const builtin = builtinFor(a.process);
-        entries.push({ key: `pc:${a.process}`, group: 'pc', name: a.name, process: [a.process], icon: a.icon, kind: 'auto', style: '', builtin, done: builtin ? isAdded(builtin) : addedProcs.has(a.process) });
-      }
-      paint();
-    };
-
-    let wrap;
-    let close;
 
     const styleSelect = () => UI.select(
-      [{ value: '', label: 'Usual for this app' }, ...cfg.styles.map((s) => ({ value: s.id, label: s.name }))],
-      style, (v) => { style = v; });
-
+      [{ value: '', label: 'Usual for this app' }, ...cfg.styles.map((x) => ({ value: x.id, label: x.name }))],
+      style, (v) => { style = v; }, 'w-md');
+    let close;
     const finish = (id) => { editId = id; close(); App.render(); };
+    const addProfile = (name, process, icon, kind = 'auto', defStyle = '') => {
+      const profile = { id: 'app-' + UI.uid().slice(0, 8), name, process, title: [], kind, style: style || defStyle, intensity: null, instruction: '', custom: true, ...(icon ? { icon } : {}) };
+      App.set('appProfiles', [...App.cfg().appProfiles, profile]);
+      finish(profile.id);
+    };
 
-    const createFromList = () => {
+    function createFromList() {
       const e = entries.find((x) => x.key === chosen);
-      if (!e || e.done) { UI.toast('Pick an app first', 'error'); return; }
+      if (!e) { UI.toast('Pick an app first', 'error'); return; }
       if (e.builtin) {
         App.set(`appOverrides.${e.builtin.id}`, { added: true, ...(style ? { style } : {}) });
         finish(e.builtin.id);
         return;
       }
-      const profile = { id: 'app-' + UI.uid().slice(0, 8), name: e.name, process: e.process, title: [], kind: e.kind || 'auto', style: style || e.style || '', intensity: null, instruction: '', custom: true, ...(e.icon ? { icon: e.icon } : {}) };
-      App.set('appProfiles', [...App.cfg().appProfiles, profile]);
-      finish(profile.id);
-    };
+      addProfile(e.name, e.process, e.icon, e.kind, e.style);
+    }
 
-    // manual add
-    function showManual() {
-      style = '';
+    // any program: its .exe, or one that is running now
+    function anyApp() {
       let icon = null;
       const name = UI.input({ placeholder: 'Name, e.g. My editor' });
-      const program = UI.input({ placeholder: 'Program, e.g. myeditor' });
+      const program = UI.input({ placeholder: 'Program, e.g. myeditor', mono: true });
+      const runningList = h('div', { class: 'apick apick-running' }, h('div', { class: 'apick-none' }, UI.loader('Loading'), ' Finding the programs that are open…'));
+      const use = (a) => {
+        name.value = a.name; program.value = a.process; icon = a.icon;
+        runningList.querySelectorAll('.apick-item').forEach((el) => el.classList.toggle('on', el.dataset.process === a.process));
+      };
+      api.runningApps().then((found) => {
+        if (!runningList.isConnected) return;
+        const free = (found || []).filter((a) => !addedProcs.has(a.process));
+        runningList.replaceChildren(free.length
+          ? h('div', { class: 'apick-grid' }, ...free.map((a) => {
+            const el = h('button', { type: 'button', class: 'apick-item', 'data-process': a.process, on: { click: () => use(a) } },
+              appIcon({ icon: a.icon }), h('span', { class: 'apick-name' }, a.name), h('span', { class: 'apick-tick' }, window.icon('check')));
+            return el;
+          }))
+          : h('div', { class: 'apick-none' }, 'No other programs are open. Choose its file instead.'));
+      }).catch(() => runningList.replaceChildren(h('div', { class: 'apick-none' }, 'Couldn\'t list the open programs. Choose its file instead.')));
       const browse = async () => {
         const found = await api.pickProgram();
         if (!found) return;
@@ -212,49 +201,40 @@
         if (!label || !proc) { UI.toast('Add a name and choose the program', 'error'); return; }
         const taken = profiles.find((p) => isAdded(p) && procsOf(p).includes(proc));
         if (taken) { UI.toast(`${taken.name} already covers that program.`, 'error'); return; }
-        const profile = { id: 'app-' + UI.uid().slice(0, 8), name: label, process: [proc], title: [], kind: 'auto', style, intensity: null, instruction: '', custom: true, ...(icon ? { icon } : {}) };
-        App.set('appProfiles', [...App.cfg().appProfiles, profile]);
-        finish(profile.id);
+        addProfile(label, [proc], icon);
       };
       wrap.replaceChildren(
-        h('h3', null, 'Add an app yourself'),
-        h('div', { class: 'd mt2' }, 'Choose the program file, or type the name it has in Task Manager under Details, without .exe.'),
-        h('div', { class: 'grid mt2', style: { gap: '10px' } }, name,
-          h('div', { class: 'flex' }, program, UI.btn('Choose file…', { variant: 'ghost sm', onClick: browse }))),
-        h('div', { class: 'mt3' }, h('div', { class: 'd' }, 'Writing style'), styleSelect()),
-        h('div', { class: 'flex mt3', style: { justifyContent: 'flex-end' } },
-          UI.btn('Back', { variant: 'ghost', onClick: showList }),
-          UI.btn('Add', { variant: 'primary', onClick: create })));
-      setTimeout(() => name.focus(), 40);
+        h('div', { class: 'apm-head' }, h('h3', null, 'Add an app'), h('p', null, 'Pick a program that is open now, or choose its .exe file.')),
+        h('div', { class: 'apm-body' },
+          h('div', { class: 'apm-label' }, 'Open now'), runningList,
+          h('div', { class: 'apm-label' }, 'Or choose the program'),
+          h('div', { class: 'flex' }, program, UI.btn('Choose .exe…', { variant: 'sm', onClick: browse })),
+          h('div', { class: 'apm-label' }, 'Name'), name,
+          h('div', { class: 'apm-label' }, 'Writing style'), styleSelect()),
+        h('div', { class: 'apm-foot' }, h('span', { class: 'grow' }),
+          UI.btn('Back', { variant: 'ghost sm', onClick: showList }),
+          UI.btn('Add', { variant: 'primary sm', onClick: create })));
     }
 
     function showList() {
       style = '';
       const search = UI.input({ placeholder: 'Search apps', value: filter, onInput: (v) => { filter = v.trim().toLowerCase(); paint(); } });
-      note.style.display = loading ? '' : 'none';
       wrap.replaceChildren(
-        h('h3', null, 'Add an app'),
-        h('div', { class: 'd mt2' }, 'Pick an app, then choose how Murmint writes in it.'),
-        h('div', { class: 'mt2' }, search),
-        note, list,
-        h('div', { class: 'mt3' }, h('div', { class: 'd' }, 'Writing style'), styleSelect()),
-        h('div', { class: 'flex mt3', style: { justifyContent: 'space-between' } },
-          UI.btn('Not listed? Add it yourself', { variant: 'ghost sm', onClick: showManual }),
-          h('div', { class: 'flex' },
-            UI.btn('Cancel', { variant: 'ghost', onClick: () => close() }),
-            UI.btn('Add', { variant: 'primary', onClick: createFromList }))));
+        h('div', { class: 'apm-head' }, h('h3', null, 'Add an app'), h('p', null, 'Pick an app, then choose how Murmint writes in it.')),
+        h('div', { class: 'apm-body' }, search, list,
+          h('div', { class: 'apm-row' }, h('span', { class: 'apm-label' }, 'Writing style'), styleSelect())),
+        h('div', { class: 'apm-foot' },
+          h('button', { type: 'button', class: 'apm-link', on: { click: anyApp } }, window.icon('plus'), 'Add an app'),
+          h('span', { class: 'grow' }),
+          UI.btn('Cancel', { variant: 'ghost sm', onClick: () => close() }),
+          UI.btn('Add', { variant: 'primary sm', onClick: createFromList })));
       paint();
       setTimeout(() => search.focus(), 40);
     }
 
-    wrap = h('div', null);
+    const wrap = h('div', { class: 'appmodal' });
     close = UI.modal(wrap);
     showList();
-
-    api.installedApps()
-      .then((found) => { addFound(found); return api.installedStoreApps(); })
-      .then((found) => { loading = false; note.style.display = 'none'; addFound(found); })
-      .catch(() => { loading = false; note.style.display = 'none'; paint(); });
   }
 
   Pages.apps = {
@@ -262,12 +242,14 @@
       const cfg = App.cfg();
       const added = (cfg.appProfiles || []).filter(isAdded);
       root.append(UI.pageHead('Apps', 'A writing style for each app.'));
-      root.append(UI.section('Your apps',
-        `Add the apps you want to treat differently. Everything else uses your default style, ${styleName(cfg, cfg.formatting.style)}, which you set under Writing.`,
-        added.length
-          ? UI.card(...added.flatMap((p) => appRow(cfg, p)))
-          : UI.card(h('div', { class: 'muted', style: { padding: '28px 22px', textAlign: 'center' } }, 'No apps yet. Press Add, pick one of your apps, and give it its own writing style.')),
-        h('div', { class: 'mt2' }, UI.btn('Add', { onClick: addAppModal }))));
+      root.append(h('section', { class: 'section svc' },
+        h('div', { class: 'sec-row' },
+          h('div', null, h('h2', null, 'Your apps', added.length ? UI.badge(String(added.length)) : ''),
+            h('p', { class: 'desc' }, `Add the apps you want to treat differently. Everything else uses your default style, ${styleName(cfg, cfg.formatting.style)}, which you set under Writing.`)),
+          h('div', { class: 'svc-acts' }, UI.btn('Add', { icon: 'plus', variant: 'sm primary', onClick: addAppModal }))),
+        h('div', { class: 'card flush' }, added.length
+          ? h('div', { class: 'mlist2' }, ...added.flatMap((p) => appRow(cfg, p)))
+          : h('div', { class: 'svc-empty' }, 'No apps yet. Press Add, pick one of your apps, and give it its own writing style.'))));
     },
   };
 })();

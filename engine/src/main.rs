@@ -1,7 +1,6 @@
 #![cfg_attr(all(windows, not(test)), windows_subsystem = "windows")]
 mod accent;
 mod account;
-mod agent_chat;
 mod clipboard;
 mod core;
 mod denoise;

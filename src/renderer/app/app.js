@@ -100,7 +100,7 @@
       const main = document.getElementById('main');
       const page = App.Pages[App.page];
       const top = main.scrollTop, oldH = main.scrollHeight;
-      const root = h('div', { class: 'page', id: 'page' });
+      const root = h('div', { class: 'page', id: 'page', 'data-page': App.page });
       page.render(root, App);
       const sig = App.page + '|' + ((root.querySelector('.tab[aria-selected="true"]') || {}).textContent || '');
       const fresh = sig !== App._sig; App._sig = sig;

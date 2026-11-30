@@ -137,6 +137,24 @@ fn refs(store: &crate::store::Store, tokens: f64) -> Vec<String> {
     crate::hub::available(store, &r.into_iter().take(3).collect::<Vec<_>>(), "chat")
 }
 
+/// Each swap is a way you say one of your words. It's remembered, and once it has been heard about twice it is
+/// corrected straight away, before this step.
+fn remember(swaps: &[(String, String)]) {
+    if swaps.is_empty() {
+        return;
+    }
+    let now = crate::store::now_ms() as u64;
+    let mut st = crate::core::get().store.lock().unwrap();
+    let mut personal = st.config["personal"].clone();
+    let mut changed = false;
+    for (heard, term) in swaps {
+        changed |= vocab::record_heard(&mut personal, heard, term, now);
+    }
+    if changed {
+        st.set("personal.vocabulary", personal["vocabulary"].clone());
+    }
+}
+
 pub async fn fix(text: &str) -> String {
     let (terms, refs) = {
         let c = crate::core::get();
@@ -166,6 +184,7 @@ pub async fn fix(text: &str) -> String {
     let call = crate::hub::chat(&refs, &system, &user, &examples, 300);
     let Ok(Ok(reply)) = tokio::time::timeout(TIMEOUT, call).await else { return text.to_string() };
     let swaps = parse_swaps(&reply.text, &terms, text);
+    remember(&swaps);
     if swaps.is_empty() {
         text.to_string()
     } else {

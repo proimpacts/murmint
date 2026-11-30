@@ -175,6 +175,23 @@ fn cheapest_first(store: &Store, mut items: Vec<Item>) -> Vec<Item> {
     items
 }
 
+/// What is tried when a chosen model fails: first the models like it (the same quality, at most twice or half its
+/// price, the closest price first), then all the others from the cheapest up.
+fn after_chosen(chosen: &str, items: &[Item]) -> Vec<String> {
+    let Some(me) = items.iter().find(|i| i.r == chosen) else {
+        let mut rest = items.to_vec();
+        rest.sort_by(|a, b| a.cost.total_cmp(&b.cost).then(a.r.cmp(&b.r)));
+        return rest.into_iter().map(|i| i.r).collect();
+    };
+    // how far apart two prices are, as a ratio, so a free model is close only to other free ones
+    let apart = |c: f64| if me.cost <= 0.0 && c <= 0.0 { 1.0 } else if me.cost <= 0.0 || c <= 0.0 { f64::INFINITY } else { (c / me.cost).max(me.cost / c) };
+    let (mut like, mut rest): (Vec<&Item>, Vec<&Item>) =
+        items.iter().filter(|i| i.r != chosen).partition(|i| i.tier == me.tier && apart(i.cost) <= 2.0);
+    like.sort_by(|a, b| apart(a.cost).total_cmp(&apart(b.cost)).then(a.r.cmp(&b.r)));
+    rest.sort_by(|a, b| a.cost.total_cmp(&b.cost).then(a.r.cmp(&b.r)));
+    like.into_iter().chain(rest).map(|i| i.r.clone()).collect()
+}
+
 fn dedupe(v: Vec<String>) -> Vec<String> {
     let mut out: Vec<String> = vec![];
     for r in v {
@@ -184,34 +201,30 @@ fn dedupe(v: Vec<String>) -> Vec<String> {
     }
     out
 }
-fn strings(v: &Value) -> Vec<String> {
-    v.as_array()
-        .map(|a| a.iter().filter_map(|x| x.as_str().map(|s| s.to_string())).collect())
-        .unwrap_or_default()
-}
 
 pub fn rank_chat(store: &Store, required_tier: i64, tin: f64, tout: f64) -> Vec<String> {
     let m = &store.config["models"]["format"];
     let cands = candidates(store, "chat");
+    let items: Vec<Item> = cands
+        .iter()
+        .map(|c| Item { r: c.r.clone(), tier: tier_rank(&c.model["tier"]), cost: chat_cost(c, tin, tout) })
+        .collect();
     if m["routing"] == "manual" {
         let auto_route = m["autoRoute"].as_bool().unwrap_or(false);
         let complex = m["complex"].as_str().unwrap_or("").to_string();
+        let primary = m["primary"].as_str().unwrap_or("").to_string();
         let heavy = required_tier >= 2 && auto_route && !complex.is_empty();
         let mut refs: Vec<String> = vec![];
         if heavy {
             refs.push(complex.clone());
         }
-        refs.push(m["primary"].as_str().unwrap_or("").into());
-        refs.extend(strings(&m["fallbacks"]));
+        refs.push(primary.clone());
         if !heavy && auto_route {
             refs.push(complex);
         }
+        refs.extend(after_chosen(&primary, &items));
         return dedupe(refs).into_iter().filter(|r| cands.iter().any(|c| &c.r == r)).collect();
     }
-    let items: Vec<Item> = cands
-        .iter()
-        .map(|c| Item { r: c.r.clone(), tier: tier_rank(&c.model["tier"]), cost: chat_cost(c, tin, tout) })
-        .collect();
     let ranked = if m["routing"] == "cheapest" { cheapest_first(store, items) } else { best_first(store, items) };
     ranked.into_iter().map(|i| i.r).collect()
 }
@@ -224,17 +237,18 @@ pub fn rank_stt(store: &Store, sec: f64) -> Vec<String> {
     let cands: Vec<_> = candidates(store, "stt").into_iter()
         .filter(|c| c.model["realtime"] != "live" || (live_enabled && c.provider["type"] != "cloudflare"))
         .collect();
-    if m["routing"] == "manual" {
-        let mut refs = vec![m["primary"].as_str().unwrap_or("").to_string()];
-        refs.extend(strings(&m["fallbacks"]));
-        return dedupe(refs).into_iter().filter(|r| cands.iter().any(|c| &c.r == r)).collect();
-    }
     let english = lang == "en";
     let items: Vec<Item> = cands
         .iter()
         .filter(|c| c.model["englishOnly"] != json!(true) || english)
         .map(|c| Item { r: c.r.clone(), tier: tier_rank(&c.model["tier"]), cost: stt_cost(c, sec) })
         .collect();
+    if m["routing"] == "manual" {
+        let primary = m["primary"].as_str().unwrap_or("").to_string();
+        let mut refs = vec![primary.clone()];
+        refs.extend(after_chosen(&primary, &items));
+        return dedupe(refs).into_iter().filter(|r| cands.iter().any(|c| &c.r == r)).collect();
+    }
     let ranked = if m["routing"] == "cheapest" { cheapest_first(store, items) } else { best_first(store, items) };
     ranked.into_iter().map(|i| i.r).collect()
 }
@@ -360,24 +374,40 @@ mod tests {
             "routing": "manual", "primary": "cloudflare::@cf/openai/whisper", "fallbacks": []
         }));
         let refs = rank_stt(&s, 5.0);
-        assert_eq!(refs, ["cloudflare::@cf/openai/whisper"]);
+        assert_eq!(refs[0], "cloudflare::@cf/openai/whisper");
         assert!(!streams(&s, &refs[0]));
         s.set("models.stt.primary", json!("openai::gpt-live-transcribe"));
         let refs = rank_stt(&s, 5.0);
         assert!(streams(&s, &refs[0]));
-        assert!(batch_refs(&s, refs).is_empty());
+        assert!(!batch_refs(&s, refs).contains(&"openai::gpt-live-transcribe".to_string()), "a live model can't be sent a recording");
         s.set("models.stt.routing", json!("cheapest"));
         assert!(!streams(&s, &rank_stt(&s, 5.0)[0]));
     }
 
     #[test]
-    fn a_manual_choice_is_followed() {
+    fn a_manual_choice_comes_first_then_similar_models_then_the_cheapest() {
         let mut s = store_with(&["openai", "cloudflare"]);
-        s.set("models.format", json!({ "primary": "openai::gpt-5.4-mini", "complex": "", "fallbacks": ["cloudflare::@cf/meta/llama-3.1-8b-instruct"], "autoRoute": false, "routing": "manual" }));
-        assert_eq!(
-            rank_chat(&s, 0, 1.0, 1.0),
-            ["openai::gpt-5.4-mini", "cloudflare::@cf/meta/llama-3.1-8b-instruct"]
-        );
+        s.set("models.format", json!({ "primary": "openai::gpt-5.4-mini", "complex": "", "autoRoute": false, "routing": "manual" }));
+        let r = rank_chat(&s, 0, 300.0, 100.0);
+        assert_eq!(r[0], "openai::gpt-5.4-mini");
+        assert_eq!(r.len(), candidates(&s, "chat").len(), "every other model is a fallback: {r:?}");
+        let me = (tier_rank(&s.find_model(&r[0]).unwrap().1["tier"]), est_chat(&s, &r[0], 300.0, 100.0));
+        let like = |x: &String| {
+            let (t, c) = (tier_rank(&s.find_model(x).unwrap().1["tier"]), est_chat(&s, x, 300.0, 100.0));
+            t == me.0 && c > 0.0 && me.1 > 0.0 && (c / me.1).max(me.1 / c) <= 2.0
+        };
+        let first_unlike = r[1..].iter().position(|x| !like(x)).unwrap_or(r.len() - 1) + 1;
+        assert!(r[1..first_unlike].iter().all(like), "similar models come straight after it: {r:?}");
+        let rest: Vec<f64> = r[first_unlike..].iter().map(|x| est_chat(&s, x, 300.0, 100.0)).collect();
+        assert!(rest.windows(2).all(|w| w[0] <= w[1]), "then the rest, cheapest first: {r:?} {rest:?}");
+    }
+
+    #[test]
+    fn old_backups_are_no_longer_used() {
+        let mut s = store_with(&["openai", "cloudflare"]);
+        s.set("models.format", json!({ "primary": "openai::gpt-5.4-mini", "fallbacks": ["openai::gpt-5"], "autoRoute": false, "routing": "manual" }));
+        let r = rank_chat(&s, 0, 300.0, 100.0);
+        assert_ne!(r.get(1).map(String::as_str), Some("openai::gpt-5"), "a dearer model is not tried second just because it was a backup: {r:?}");
     }
 
     #[test]

@@ -8,6 +8,7 @@
   let lastSig = '';
   let reqGen = 0;
   let busy = false;
+  const drawn = new Set(); // entries already drawn once, so a redraw doesn't play their pop-in again
   const open = new Set(); // entries showing what was actually said
   let summary = null, counts = { n: 0, words: 0 };
   const summaryText = () => `${counts.n} dictation${counts.n === 1 ? '' : 's'} · ${new Intl.NumberFormat().format(counts.words)} words, kept only on this PC.`;
@@ -23,14 +24,14 @@
     el.style.height = from + 'px';
     el.style.opacity = show ? '0' : '1';
     requestAnimationFrame(() => {
-      el.style.transition = 'height 260ms var(--out, ease), opacity 200ms ease, margin 260ms var(--out, ease), padding 260ms var(--out, ease)';
+      el.style.transition = 'height 190ms var(--out, ease), opacity 150ms ease, margin 190ms var(--out, ease), padding 190ms var(--out, ease)';
       el.style.height = (show ? el.scrollHeight : 0) + 'px';
       el.style.opacity = show ? '1' : '0';
       if (!show) { el.style.marginTop = '0'; el.style.marginBottom = '0'; el.style.paddingTop = '0'; el.style.paddingBottom = '0'; }
       setTimeout(() => {
         if (show) { el.style.height = ''; el.style.overflow = ''; el.style.transition = ''; }
         if (done) done();
-      }, 280);
+      }, 205);
     });
   }
   const dayLabel = (ts) => {
@@ -68,13 +69,11 @@
       if (open.has(e.id)) {
         open.delete(e.id);
         rawBtn.classList.remove('on');
-        if (shown) slide(shown, false, () => shown.remove());
+        if (shown) shown.remove();
       } else if (e.raw) {
         open.add(e.id);
         rawBtn.classList.add('on');
-        const raw = rawBox();
-        body.append(raw);
-        slide(raw, true);
+        body.append(rawBox());
       }
     });
     const rawBox = () => h('div', { class: 'hraw' }, h('span', null, typed ? 'What you typed' : 'What you said'), e.raw);
@@ -107,6 +106,8 @@
         open.has(e.id) && e.raw ? rawBox() : ''),
       h('div', { class: 'hacts' }, copyBtn, rawBtn, delBtn));
     row.addEventListener('click', () => { if (!window.getSelection().toString()) copy(copyBtn).then(() => UI.toast('Copied', 'ok')); });
+    if (drawn.has(e.id)) row.classList.add('seen');
+    drawn.add(e.id);
     return row;
   }
 

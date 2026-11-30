@@ -135,7 +135,7 @@ main::before { display: none; }
 @keyframes pageIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
 .page.swap { animation: none; }
 .page-loader i { background: var(--accent); }
-.wave i, .usage-bar i, .scale-fill, .meter i { background: var(--accent); }
+.wave i, .usage-bar i, .meter i { background: var(--accent); }
 .rise { animation: pageIn .45s var(--out) both; animation-delay: calc(var(--i, 0) * 50ms); }
 
 /* ---------- Home ---------- */

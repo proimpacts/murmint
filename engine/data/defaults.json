@@ -300,7 +300,6 @@
   "intensity": 2,
   "useAI": true,
   "betterPrompts": true,
-  "advancedPrompts": false,
   "removeFillers": true,
   "spokenCommands": true,
   "autoCapitalize": true,

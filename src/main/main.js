@@ -152,9 +152,8 @@ function wireIpc() {
     ipcMain.handle(ch, (_e, ...a) => core.ui(ch, ...a));
   }
   const installedApps = require('./installed-apps');
-  ipcMain.handle('apps:classic', () => installedApps.classic());
-  ipcMain.handle('apps:store', () => installedApps.store());
   ipcMain.handle('apps:pick', () => installedApps.pick(windows && windows.main));
+  ipcMain.handle('apps:running', () => installedApps.running());
   // starting Murmint 1 can take up to a minute the first time
   ipcMain.handle('local:use', () => slowUi('local:use'));
   ipcMain.handle('local:start', () => slowUi('local:start'));
@@ -234,7 +233,8 @@ app.whenReady().then(async () => {
   if (!core.available) { console.error('The Murmint engine (murmint-engine.exe) is missing.'); app.quit(); return; }
   core.start();
   const dataDir = path.join(app.getPath('userData'), 'data');
-  try { fs.rmSync(path.join(dataDir, 'extensions'), { recursive: true, force: true }); } catch { /* nothing to clean */ }
+  // what extensions in earlier versions left behind
+  for (const dir of ['extensions', 'extension-data']) { try { fs.rmSync(path.join(dataDir, dir), { recursive: true, force: true }); } catch { /* nothing to clean */ } }
   if (!isolated) migrateFromSayso(dataDir);
   wireCore();
   await core.init(dataDir, app.getVersion(), true);

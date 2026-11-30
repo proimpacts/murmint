@@ -253,9 +253,245 @@ pub fn merge_sounds(existing: &[String], variants: &[String], term: &str) -> Vec
     out
 }
 
+
+// ---------- learning how you say your words ----------
+//
+// Each word in the vocabulary can carry `heard`: the forms the speech model wrote when you said it, each with a score
+// and when it was last heard. A form heard about twice lately becomes one of the word's `sounds`, which turn it into
+// your spelling straight away. Scores fade, so a way of saying a word you've stopped using is forgotten, and a form you
+// removed by hand is listed in `notHeardAs` and never learned again.
+
+/// The score at which a heard form starts being corrected to your word.
+pub const PROMOTE: f64 = 1.8;
+/// A score halves for every this many days the form isn't heard.
+const HALF_LIFE_DAYS: f64 = 30.0;
+/// A learned form that fades below this is dropped.
+const FORGET: f64 = 0.25;
+
+/// A score after time has passed since it was last raised.
+pub fn faded(score: f64, last: u64, now: u64) -> f64 {
+    let days = now.saturating_sub(last) as f64 / 86_400_000.0;
+    score * 0.5f64.powf(days / HALF_LIFE_DAYS)
+}
+
+fn heard_key(s: &str) -> String {
+    s.split_whitespace().collect::<Vec<_>>().join(" ").to_lowercase()
+}
+
+fn has_sound(entry: &Value, form: &str) -> bool {
+    entry["sounds"].as_array().is_some_and(|a| a.iter().any(|x| x.as_str().is_some_and(|x| letters_of(x) == letters_of(form))))
+}
+
+fn drop_sound(entry: &mut Value, form: &str) {
+    if let Some(a) = entry["sounds"].as_array_mut() {
+        a.retain(|x| !x.as_str().is_some_and(|x| letters_of(x) == letters_of(form)));
+    }
+}
+
+/// Records that the speech model wrote `heard` when you said your word `term`. Returns true when the vocabulary changed.
+pub fn record_heard(personal: &mut Value, heard: &str, term: &str, now: u64) -> bool {
+    let form = heard_key(heard);
+    if form.is_empty() || letters_of(&form) == letters_of(term) {
+        return false;
+    }
+    let Some(list) = personal["vocabulary"].as_array_mut() else { return false };
+    let Some(at) = list.iter().position(|e| e["term"].as_str().is_some_and(|t| t == term))
+        .or_else(|| list.iter().position(|e| e["term"].as_str().is_some_and(|t| t.eq_ignore_ascii_case(term))))
+    else {
+        return false;
+    };
+    if list[at]["notHeardAs"].as_array().is_some_and(|a| a.iter().any(|x| x.as_str().is_some_and(|x| heard_key(x) == form))) {
+        return false;
+    }
+    // the same form meant another word before: that mapping loses half its weight, and stops being used once it's weak
+    for (i, e) in list.iter_mut().enumerate() {
+        if i == at {
+            continue;
+        }
+        let mut weak = false;
+        for h in e["heard"].as_array_mut().into_iter().flatten() {
+            if h["as"].as_str() == Some(form.as_str()) {
+                let score = faded(h["score"].as_f64().unwrap_or(0.0), h["last"].as_u64().unwrap_or(now), now) * 0.5;
+                h["score"] = serde_json::json!(score);
+                h["last"] = serde_json::json!(now);
+                weak = h["learned"] == serde_json::json!(true) && score < PROMOTE;
+            }
+        }
+        if weak {
+            drop_sound(e, &form);
+        }
+    }
+    let entry = &mut list[at];
+    if !entry["heard"].is_array() {
+        entry["heard"] = serde_json::json!([]);
+    }
+    let heard_list = entry["heard"].as_array_mut().unwrap();
+    let pos = heard_list.iter().position(|h| h["as"].as_str() == Some(form.as_str()));
+    let h = match pos {
+        Some(i) => &mut heard_list[i],
+        None => {
+            heard_list.push(serde_json::json!({ "as": form, "score": 0.0, "last": now }));
+            heard_list.last_mut().unwrap()
+        }
+    };
+    let score = faded(h["score"].as_f64().unwrap_or(0.0), h["last"].as_u64().unwrap_or(now), now) + 1.0;
+    h["score"] = serde_json::json!(score);
+    h["last"] = serde_json::json!(now);
+    h["count"] = serde_json::json!(h["count"].as_u64().unwrap_or(0) + 1);
+    if score >= PROMOTE && !has_sound(entry, &form) {
+        entry["heard"].as_array_mut().unwrap().iter_mut().filter(|h| h["as"].as_str() == Some(form.as_str())).for_each(|h| h["learned"] = serde_json::json!(true));
+        if !entry["sounds"].is_array() {
+            entry["sounds"] = serde_json::json!([]);
+        }
+        entry["sounds"].as_array_mut().unwrap().push(Value::String(form));
+    }
+    true
+}
+
+/// Drops heard forms that have faded away; a learned one stops being corrected too. Returns true when anything changed.
+pub fn forget_faded(personal: &mut Value, now: u64) -> bool {
+    let mut changed = false;
+    for e in personal["vocabulary"].as_array_mut().into_iter().flatten() {
+        let Some(list) = e["heard"].as_array().cloned() else { continue };
+        let (keep, gone): (Vec<Value>, Vec<Value>) = list.into_iter()
+            .partition(|h| faded(h["score"].as_f64().unwrap_or(0.0), h["last"].as_u64().unwrap_or(now), now) >= FORGET);
+        if gone.is_empty() {
+            continue;
+        }
+        for h in &gone {
+            if h["learned"] == serde_json::json!(true) {
+                if let Some(form) = h["as"].as_str() {
+                    drop_sound(e, form);
+                }
+            }
+        }
+        e["heard"] = Value::Array(keep);
+        changed = true;
+    }
+    changed
+}
+
+/// How many letters must change to turn one spelling into the other.
+fn letter_distance(a: &str, b: &str) -> usize {
+    let (a, b): (Vec<char>, Vec<char>) = (letters_of(a).chars().collect(), letters_of(b).chars().collect());
+    let mut row: Vec<usize> = (0..=b.len()).collect();
+    for i in 1..=a.len() {
+        let mut prev = row[0];
+        row[0] = i;
+        for j in 1..=b.len() {
+            let cur = row[j];
+            row[j] = (row[j] + 1).min(row[j - 1] + 1).min(prev + usize::from(a[i - 1] != b[j - 1]));
+            prev = cur;
+        }
+    }
+    row[b.len()]
+}
+
+/// What adding a word by voice did.
+#[derive(Debug, PartialEq)]
+pub enum Added {
+    New,
+    Known,
+    /// It sounds like a word you already have, spelled another way: that word now takes this spelling.
+    Respelled(String),
+}
+
+/// Adds a word, or, when it sounds just like one you have but is spelled differently, changes that word's spelling.
+/// The old spelling is kept as a heard form, so it's corrected to the new one.
+pub fn add_or_respell(personal: &mut Value, term: &str, id: String, now: u64) -> Added {
+    if !personal["vocabulary"].is_array() {
+        personal["vocabulary"] = serde_json::json!([]);
+    }
+    let list = personal["vocabulary"].as_array_mut().unwrap();
+    if list.iter().any(|e| e["term"].as_str().is_some_and(|t| t.eq_ignore_ascii_case(term))) {
+        return Added::Known;
+    }
+    // it must sound the same and be spelled almost the same, so two different short names are never merged
+    let key = phonetic_key(term);
+    let same = (key.len() >= 3).then(|| list.iter().position(|e| e["term"].as_str().is_some_and(|t| phonetic_key(t) == key && letter_distance(t, term) <= 2))).flatten();
+    if let Some(i) = same {
+        let old = list[i]["term"].as_str().unwrap_or("").to_string();
+        let e = &mut list[i];
+        e["term"] = Value::String(term.to_string());
+        let form = heard_key(&old);
+        if !e["heard"].is_array() {
+            e["heard"] = serde_json::json!([]);
+        }
+        e["heard"].as_array_mut().unwrap().push(serde_json::json!({ "as": form, "score": PROMOTE, "last": now, "count": 1, "learned": true }));
+        if !e["sounds"].is_array() {
+            e["sounds"] = serde_json::json!([]);
+        }
+        if !has_sound(e, &form) {
+            e["sounds"].as_array_mut().unwrap().push(Value::String(form));
+        }
+        return Added::Respelled(old);
+    }
+    list.push(serde_json::json!({ "id": id, "term": term, "sounds": [], "note": "voice" }));
+    Added::New
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    const DAY: u64 = 86_400_000;
+    fn personal_with(term: &str) -> Value {
+        serde_json::json!({ "vocabulary": [{ "id": "1", "term": term, "sounds": [], "note": "manual" }] })
+    }
+
+    #[test]
+    fn a_way_of_saying_a_word_is_learned_after_it_is_heard_twice() {
+        let mut p = personal_with("Kubernetes");
+        assert!(record_heard(&mut p, "Cooper Nettys", "Kubernetes", 0));
+        assert!(p["vocabulary"][0]["sounds"].as_array().unwrap().is_empty(), "once is not enough");
+        record_heard(&mut p, "cooper  nettys", "Kubernetes", DAY);
+        assert_eq!(p["vocabulary"][0]["sounds"], serde_json::json!(["cooper nettys"]));
+        assert_eq!(p["vocabulary"][0]["heard"][0]["count"], 2);
+        let e = &entries(&p)[0];
+        assert_eq!(fuzzy_replace("deploy it on cooper nettys", &[e.clone()]), "deploy it on Kubernetes");
+        assert!(!record_heard(&mut p, "kubernetes", "Kubernetes", DAY), "the right spelling is not a variant");
+    }
+
+    #[test]
+    fn forms_fade_and_a_learned_one_is_forgotten() {
+        let mut p = personal_with("Kubernetes");
+        record_heard(&mut p, "cooper nettys", "Kubernetes", 0);
+        record_heard(&mut p, "cooper nettys", "Kubernetes", 0);
+        assert!(!forget_faded(&mut p, 30 * DAY), "a month later it is still there");
+        assert!(forget_faded(&mut p, 200 * DAY));
+        assert!(p["vocabulary"][0]["sounds"].as_array().unwrap().is_empty());
+        assert!(p["vocabulary"][0]["heard"].as_array().unwrap().is_empty());
+    }
+
+    #[test]
+    fn a_form_that_now_means_another_word_moves_to_it() {
+        let mut p = serde_json::json!({ "vocabulary": [
+            { "id": "1", "term": "Shaun", "sounds": [] }, { "id": "2", "term": "Sean", "sounds": [] } ] });
+        for _ in 0..2 { record_heard(&mut p, "shawn", "Shaun", 0); }
+        assert_eq!(p["vocabulary"][0]["sounds"], serde_json::json!(["shawn"]));
+        for _ in 0..2 { record_heard(&mut p, "shawn", "Sean", DAY); }
+        assert!(p["vocabulary"][0]["sounds"].as_array().unwrap().is_empty(), "no longer used for the old word");
+        assert_eq!(p["vocabulary"][1]["sounds"], serde_json::json!(["shawn"]));
+    }
+
+    #[test]
+    fn a_form_you_removed_is_never_learned_again() {
+        let mut p = personal_with("Siobhan");
+        p["vocabulary"][0]["notHeardAs"] = serde_json::json!(["shiv on"]);
+        assert!(!record_heard(&mut p, "Shiv on", "Siobhan", 0));
+        assert!(p["vocabulary"][0].get("heard").is_none());
+    }
+
+    #[test]
+    fn adding_a_word_that_sounds_like_one_you_have_changes_its_spelling() {
+        let mut p = personal_with("Jonathon");
+        assert_eq!(add_or_respell(&mut p, "Jonathan", "2".into(), 0), Added::Respelled("Jonathon".into()));
+        assert_eq!(p["vocabulary"].as_array().unwrap().len(), 1);
+        assert_eq!(p["vocabulary"][0]["term"], "Jonathan");
+        assert_eq!(p["vocabulary"][0]["sounds"], serde_json::json!(["jonathon"]), "the old spelling is corrected to the new one");
+        assert_eq!(add_or_respell(&mut p, "jonathan", "3".into(), 0), Added::Known);
+        assert_eq!(add_or_respell(&mut p, "Kubernetes", "4".into(), 0), Added::New);
+    }
     fn v(term: &str, sounds: &[&str]) -> Entry {
         Entry {
             term: term.into(),

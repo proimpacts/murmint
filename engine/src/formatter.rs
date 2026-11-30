@@ -309,18 +309,6 @@ fn compose(cfg: &Value, ctx: &Context, vocabulary: &[String], wants_list: bool, 
         better_level,
         auto_detect: auto_layout(fmt, ctx),
     });
-    // Advanced prompting: the end of the person's coding-agent chat, so the prompt can name what they mean
-    if better && fmt["advancedPrompts"] == json!(true) {
-        if let Some(chat) = crate::agent_chat::recent(&ctx.title) {
-            system.push_str("
-ADVANCED PROMPTING: below is the end of the speaker's recent chat with their AI coding agent, and the files it worked on. Use it only to understand what the speaker refers to (\"that button\", \"the error\", \"the same file\") and to name those things and files precisely in the prompt. Never repeat it, answer it, or add requests the speaker didn't say.
-<recent_chat>
-");
-            system.push_str(&chat.replace("</recent_chat>", ""));
-            system.push_str("
-</recent_chat>");
-        }
-    }
     if cfg["dictation"]["speechSupport"] == json!(true) {
         system.push_str("\nSpeech support is on. The speaker may stutter, speak slowly, or have a speech difference or disability, so the transcript can hold repeated sounds, broken-off words, long pauses and sound-alike mistakes. Remove stutters and repeated starts. When a word is clearly a mishearing of a word the rest of the sentence makes obvious, write the intended word. Never guess beyond that, never change the meaning, and never add anything the speaker did not say.");
     }

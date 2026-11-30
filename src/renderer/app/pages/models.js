@@ -21,7 +21,6 @@
     s.innerHTML = '<circle cx="12" cy="12" r="9"/><path d="M8 12.5l2.8 2.8L16.2 9.6" stroke-linecap="round" stroke-linejoin="round"/>';
     return s;
   };
-  const guessTask = (id) => (/whisper|transcri|voxtral|parakeet|\bstt\b/i.test(id) ? 'stt' : 'chat');
 
   async function serviceModal(existing) {
     const presets = await api.providerPresets();
@@ -37,11 +36,11 @@
     const st = existing ? App.S.providerStatus[existing.id] || {} : {};
 
     const provider = UI.select(choices.map((c) => ({ value: c.key, label: c.key === 'custom' ? 'Other (OpenAI-compatible)' : c.key === 'custom-anthropic' ? 'Other (Anthropic-compatible)' : c.name })), preset.key,
-      (v) => { preset = choices.find((c) => c.key === v); fill(); load(); }, 'w-full');
+      (v) => { preset = choices.find((c) => c.key === v); fill(); }, 'w-full');
     if (existing) provider.disabled = true;
     const url = UI.input({ mono: true });
     const urlHint = h('div', { class: 'hint' });
-    const field = (label, ...kids) => h('div', { class: 'svc-form', style: { gap: '6px' } }, h('label', null, label), ...kids);
+    const field = (label, ...kids) => h('div', { class: 'pm-field' }, h('label', null, label), ...kids);
     const acct = UI.input({ placeholder: '32-character Account ID', mono: true, value: existing?.accountId || '' });
     const acctWrap = field('Account ID', acct);
     const key = UI.input({ type: 'password', mono: true });
@@ -52,25 +51,13 @@
     const name = UI.input({ placeholder: 'Name', value: existing && !existing.builtin ? existing.name : '' });
     const nameWrap = field('Name', name);
 
-    // one selection menu per model; "Add another" adds a menu
-    let options = [], known = new Map();
-    const rows = h('div', { class: 'svc-form', style: { gap: '8px' } });
-    const picked = () => [...rows.querySelectorAll('.select.dd')].map((s) => s.value).filter(Boolean);
-    const menuOpts = () => (options.length ? options : [{ value: '-', label: 'Paste your key to load the models', disabled: true }]);
-    const addRow = (value = '') => {
-      const sel = UI.select([{ value: '', label: 'Choose a model' }, ...menuOpts()], value, () => {}, 'w-full');
-      const row = h('div', { class: 'row2' }, sel,
-        h('button', { class: 'btn icon ghost', type: 'button', title: 'Remove', on: { click: () => { row.remove(); if (!rows.children.length) addRow(); } } }, icon('x')));
-      rows.append(row);
-      return sel;
-    };
-    const redraw = () => { const keep = picked(); rows.replaceChildren(); (keep.length ? keep : ['']).forEach(addRow); };
-    const more = UI.btn('Add another', { icon: 'plus', variant: 'sm', onClick: () => addRow().click() });
+    const mark = h('span', { class: 'pm-logo' });
     const status = h('span', { class: 'note muted' });
     const say = (text, kind = 'muted') => { status.className = 'note ' + kind; status.replaceChildren(text); };
 
     function fill() {
       const local = !!preset.local;
+      mark.replaceChildren(logo(existing ? logoKey(existing) : preset.key, existing ? existing.name : preset.name, true));
       url.value = existing ? existing.baseUrl || '' : '';
       url.placeholder = preset.baseUrl || DEFAULT_URL[preset.key] || 'https://api.example.com/v1';
       urlHint.textContent = isCustom() ? `The address of any ${isClaude() ? 'Anthropic' : 'OpenAI'}-compatible server.` : 'Leave blank to use the official endpoint.';
@@ -82,50 +69,13 @@
       consoleLink.hidden = !preset.docs;
       consoleLink.href = preset.docs || '#';
       consoleLink.replaceChildren(local ? `Download ${preset.name}` : `Open the ${preset.name.replace(/\s*\(.*\)/, '')} console`, icon('external'));
-      const have = existing ? existing.models : App.cfg().providers.find((p) => p.id === preset.key)?.models || [];
-      known = new Map(have.map((m) => [m.id, m]));
-      options = have.map((m) => ({ value: m.id, label: m.label }));
-      rows.replaceChildren();
-      (existing ? existing.models.map((m) => m.id) : ['']).forEach(addRow);
       say('');
     }
 
     const base = () => url.value.trim() || preset.baseUrl || DEFAULT_URL[preset.key] || existing?.baseUrl || '';
-    let loadId = 0;
-    async function load() {
-      const k = key.value.trim();
-      if (!base() || (!k && !preset.keyOptional && !existing)) return;
-      const id = ++loadId;
-      say(h('span', null, UI.loader('Loading'), ' Loading models…'));
-      let r;
-      try {
-        r = existing && !k && !url.value.trim()
-          ? await api.providerModels(existing.id)
-          : await api.listModels({ id: existing?.id || '', baseUrl: base(), key: k, type: isClaude() ? 'anthropic' : '', free: !!preset.local });
-      } catch (e) {
-        r = { ok: false, error: e?.message || 'Could not load models' };
-      }
-      if (id !== loadId || !rows.isConnected) return;
-      if (!r || !r.ok) { say(r?.error || 'Could not load models', 'bad'); return; }
-      (r.models || []).forEach((m) => { if (!known.has(m.id)) known.set(m.id, m); });
-      options = [...known.values()].sort((a, b) => a.label.localeCompare(b.label)).map((m) => ({ value: m.id, label: m.label + (m.task === 'stt' ? ' (speech)' : '') }));
-      redraw();
-      say(`${options.length} models`);
-    }
-    key.addEventListener('input', UI.debounce(load, 600));
-    url.addEventListener('change', load);
 
     async function save(test) {
       const k = key.value.trim();
-      const seenIds = new Set();
-      const models = [];
-      for (const id of picked()) {
-        if (seenIds.has(id)) continue;
-        seenIds.add(id);
-        const m = known.get(id) || {};
-        models.push({ tier: 'decent', ...m, id, label: m.label || id, task: m.task || guessTask(id) });
-      }
-      if (!models.length) return say('Choose at least one model.', 'bad');
       if (!k && !st.hasKey && !preset.keyOptional) return say('Paste your key first.', 'bad');
       if (preset.key === 'cloudflare' && !/^[0-9a-f]{32}$/i.test(acct.value.trim())) return say('The Account ID is 32 letters and numbers.', 'bad');
       if (isCustom() && (!name.value.trim() || !url.value.trim())) return say('Name and address are required.', 'bad');
@@ -141,14 +91,10 @@
       if (isCustom()) p.name = name.value.trim();
       if (url.value.trim() || !p.baseUrl) p.baseUrl = base();
       if (preset.key === 'cloudflare') p.accountId = acct.value.trim();
-      const prevModels = p.models || [];
-      const chosenIds = new Set(models.map((m) => m.id));
-      const removedModels = new Set(p.removedModels || []);
-      for (const m of prevModels) if (!chosenIds.has(m.id)) removedModels.add(m.id);
-      for (const id of chosenIds) removedModels.delete(id);
-      p.models = models;
-      p.removedModels = [...removedModels];
+      // the models stay as they are; they are chosen in the provider's row on the page
+      p.models = p.models || [];
       await api.saveProvider(p);
+      if (!existing) openRows.add(p.id); // a new one opens on the page, ready to pick its models
       if (k) {
         const kr = await api.setKey(p.id, k);
         if (kr === false || (kr && kr.ok === false)) {
@@ -160,8 +106,6 @@
           return;
         }
       }
-      // only the models picked here are listed on the page
-      await api.set('shownModels', [...(App.cfg().shownModels || []).filter((r) => !r.startsWith(p.id + '::')), ...models.map((m) => `${p.id}::${m.id}`)]);
       if (!test) { close(); UI.toast(`${p.name} saved`, 'ok'); refresh(); return; }
       say(h('span', null, UI.loader('Testing'), ' Testing…'));
       const r = await api.testProvider(p.id);
@@ -171,30 +115,34 @@
       UI.toast(`${p.name} connected`, 'ok');
     }
 
-    const remove = existing ? h('button', { class: 'lnk danger', type: 'button', on: { click: () => UI.confirm(`Remove ${existing.name}?`).then((ok) => { if (ok) { close(); api.removeProvider(existing.id).then(refresh); } }) } }, 'Remove') : '';
-    const close = UI.modal(h('div', { class: 'svc-form' },
-      h('div', { class: 'flex between' }, h('h3', { style: { margin: 0 } }, existing ? existing.name : 'New AI service'), UI.btn('', { icon: 'x', variant: 'icon ghost', title: 'Close', onClick: () => close() })),
-      h('label', null, 'Provider'), provider,
-      nameWrap,
-      h('label', null, 'API URL (optional)'), url, urlHint,
-      acctWrap, keyWrap, h('div', null, consoleLink),
-      h('label', null, 'Model'), rows, h('div', null, more),
-      h('div', { class: 'hint' }, 'Each model gets its own card and shares the URL and key above.'),
-      h('div', { class: 'svc-foot' }, status, remove, UI.btn('Save', { onClick: () => save(false) }), UI.btn('Save and test', { variant: 'primary', onClick: () => save(true) }))));
-    fill();
-    if (existing) load();
+    const remove = existing ? UI.btn('Remove', { variant: 'ghost danger sm', onClick: () => UI.confirm(`Remove ${existing.name}?`, 'Remove').then((ok) => { if (ok) { close(); api.removeProvider(existing.id).then(refresh); } }) }) : '';
+    const close = UI.modal(h('div', { class: 'pmodal' },
+      h('div', { class: 'pm-head' },
+        mark,
+        h('div', { class: 'grow' }, h('h3', null, existing ? existing.name : 'New AI service'),
+          h('p', null, existing ? 'Your key and address for this provider. Choose its models on the Models page.' : 'Add a provider, then choose its models on the Models page.')),
+        UI.btn('', { icon: 'x', variant: 'icon ghost', title: 'Close', onClick: () => close() })),
+      h('div', { class: 'pm-body' },
+        field('Provider', provider),
+        nameWrap,
+        field('API URL (optional)', url, urlHint),
+        acctWrap,
+        keyWrap, consoleLink),
+      h('div', { class: 'pm-foot' }, status, h('span', { class: 'grow' }), remove,
+        UI.btn('Save', { variant: 'sm', onClick: () => save(false) }), UI.btn('Save and test', { variant: 'sm primary', onClick: () => save(true) }))));
+    fill();    fill();
     setTimeout(() => (keyWrap.hidden ? url : key).focus(), 80);
   }
   // brand marks, matched by id/type prefix
   const LOGOS = Object.fromEntries(['anthropic', 'cloudflare', 'openai', 'openrouter', 'groq', 'xai', 'mistral', 'together', 'fireworks', 'cerebras',
-    'deepseek', 'gemini', 'opencode', 'ollama', 'lmstudio'].map((k) => [k, k + '.svg']).concat([['murmint', '../logo.svg']]));
+    'deepseek', 'gemini', 'opencode', 'ollama', 'lmstudio', 'perplexity', 'huggingface', 'deepinfra', 'sambanova', 'zai', 'moonshot', 'minimax'].map((k) => [k, k + '.svg']).concat([['murmint', '../logo.svg']]));
   const TINTS = ['#ff6a1f', '#3f8fd6', '#8d6bd8', '#3fae86', '#e0a43a', '#d65a8a', '#c2553a', '#6b7280'];
   function logo(key, name, big) {
     const k = Object.keys(LOGOS).find((x) => (key || '').toLowerCase().startsWith(x));
     let hash = 0;
     for (const c of name || '?') hash = (hash * 31 + c.charCodeAt(0)) >>> 0;
     // how each mark sits in its tile: square marks fill it, black or white ones flip with the theme
-    const fit = { groq: ' full', openai: ' ink', openrouter: ' ink', ollama: ' ink', opencode: ' ink', xai: ' paper' }[k] || '';
+    const fit = { groq: ' full', zai: ' full', openai: ' ink', openrouter: ' ink', ollama: ' ink', opencode: ' ink', moonshot: ' ink', deepinfra: ' ink', xai: ' paper' }[k] || '';
     return h('span', { class: `plogo${big ? ' big' : ''}${k ? ' img' + fit : ''}`, style: k ? null : { background: TINTS[hash % TINTS.length] } },
       k ? h('img', { src: `../assets/providers/${LOGOS[k]}`, alt: '' }) : (name || '?').trim()[0].toUpperCase());
   }
@@ -204,19 +152,6 @@
     if (!p.enabled) return ['Off', ''];
     if (st.ready) return ['Ready', 'good'];
     return [st.hasKey ? 'Check settings' : 'Needs a key', 'warn'];
-  }
-
-  function backups(path, refs, task, exclude) {
-    const wrap = h('div', { class: 'backups' }, h('span', { class: 'muted' }, 'If it fails, try'));
-    refs.forEach((r, i) => wrap.append(h('span', { class: 'chip' }, h('b', null, String(i + 1)), App.refLabel(r),
-      h('button', { type: 'button', title: 'Remove', on: { click: () => App.set(path, refs.filter((_, j) => j !== i), { render: true }) } }, icon('x')))));
-    const opts = App.modelOptions(task).map((g) => ({ ...g, options: g.options.filter((o) => !refs.includes(o.value) && !exclude.includes(o.value)) })).filter((g) => g.options.length);
-    if (opts.length) {
-      const add = UI.select([{ value: '', label: refs.length ? 'Add another' : 'Add a backup' }, ...opts], '', (v) => v && App.set(path, [...refs, v], { render: true }), 'w-sm');
-      add.classList.add('backup-add');
-      wrap.append(add);
-    }
-    return wrap;
   }
 
   const LOCAL = 'murmint-local';
@@ -300,18 +235,18 @@
       if (v === AUTO || v === CHEAP) App.set(`${path}.routing`, v === AUTO ? 'auto' : 'cheapest', { render: true });
       else App.set(path, { ...job, routing: 'manual', primary: v }, { render: true });
     };
-    const how = { [AUTO]: 'Murmint picks the best model you have.', [CHEAP]: 'Murmint picks the cheapest model you have.' }[value] || 'You picked this model.';
+    const how = { [AUTO]: 'Murmint picks the best model you have.', [CHEAP]: 'Murmint picks the cheapest model you have.' }[value] || 'You picked this model. If it fails, Murmint tries a similar one, then the cheapest.';
 
-    const panel = h('section', { class: 'mjob' },
-      h('div', { class: 'mjob-now' },
+    // the model in use on the left, the choice on the right; extras are more rows of the same panel
+    const card = h('div', { class: 'card' },
+      h('div', { class: 'row mjob-now' },
         h('div', { class: 'grow' },
           h('div', { class: 'mjob-model' }, ref ? App.refLabel(ref) : 'Nothing set up yet'),
           h('div', { class: 'mjob-via' }, h('span', { class: `dot ${ready ? 'good' : 'warn'}` }), ref ? (onThisPc(p) ? 'On this computer' : p?.name || 'Removed provider') : 'Add an AI service below',
             task === 'stt' && preview?.stt?.stream ? ' · Live' : '')),
-        h('div', { class: 'mjob-pickbox' }, UI.select(options, value, pick, 'w-full'), h('span', null, how))));
-    if (job.routing === 'manual') panel.append(h('div', { class: 'mjob-pick' }, backups(`${path}.fallbacks`, job.fallbacks || [], task, [job.primary])));
-    if (extra) panel.append(...[].concat(extra).filter(Boolean));
-    return panel;
+        h('div', { class: 'ctl mjob-pickbox' }, UI.select(options, value, pick, 'w-md'))));
+    for (const x of [].concat(extra || []).filter(Boolean)) card.append(h('div', { class: 'row stack' }, x));
+    return h('section', { class: 'section mjob' }, h('h2', null, 'Model in use'), h('p', { class: 'desc' }, how), card);
   }
 
 
@@ -333,27 +268,52 @@
   };
 
   // A menu of the provider's models with a tick box each; nothing is saved until Add
-  function modelMenu(p) {
-    const refs = new Set((App.cfg().shownModels || []).filter((r) => r.startsWith(p.id + '::')));
-    const known = new Map(p.models.map((m) => [m.id, m]));
+  // A model listed again with a date on the end (gpt-4.1-2025-04-14, claude-3-5-sonnet-20241022, gpt-4-0613) is shown
+  // once: the plain name if it is listed, otherwise the newest date. Chosen ones always stay.
+  const DATED = /-(\d{4}-\d{2}-\d{2}|\d{8}|\d{4})$/;
+  function withoutDatedCopies(models, chosen) {
+    const groups = new Map();
+    for (const m of models) {
+      const base = m.id.replace(DATED, '');
+      if (!groups.has(base)) groups.set(base, []);
+      groups.get(base).push(m);
+    }
+    return [...groups.entries()].flatMap(([base, list]) => {
+      if (list.length === 1) return list;
+      const plain = list.find((m) => m.id === base);
+      const newest = plain || [...list].sort((x, y) => y.id.localeCompare(x.id))[0];
+      return list.filter((m) => m === newest || chosen(m));
+    });
+  }
+
+  // One provider's models of one kind (speech or text, whichever tab is open), each with a switch. Saving changes
+  // only that kind, so picks on the other tab stay as they were.
+  function modelMenu(p, task) {
+    const mine = (r) => r.startsWith(p.id + '::');
+    const refs = new Set((App.cfg().shownModels || []).filter(mine));
+    const known = new Map(p.models.filter((m) => m.task === task).map((m) => [m.id, m]));
+    let live = null; // ids the provider lists itself, once its list has loaded
     const box = h('div', { class: 'mmenu' });
-    const search = UI.input({ placeholder: 'Search models' });
+    const search = UI.input({ placeholder: task === 'stt' ? 'Search speech models' : 'Search text models' });
     const list = h('div', { class: 'mmenu-list' });
     const count = h('span', { class: 'muted' });
     const note = h('span', { class: 'muted' });
+    const picked = () => [...known.values()].filter((m) => refs.has(`${p.id}::${m.id}`));
     const draw = () => {
       const q = search.value.trim().toLowerCase();
-      const all = [...known.values()].sort((a, b) => a.label.localeCompare(b.label));
+      // a model the provider no longer lists is left out, unless it is already chosen
+      const chosen = (m) => refs.has(`${p.id}::${m.id}`);
+      const all = withoutDatedCopies([...known.values()].filter((m) => !live || live.has(m.id) || chosen(m)), chosen).sort((a, b) => a.label.localeCompare(b.label));
       const hits = all.filter((m) => !q || m.label.toLowerCase().includes(q) || m.id.toLowerCase().includes(q)).slice(0, 300);
       list.replaceChildren(...hits.map((m) => {
         const ref = `${p.id}::${m.id}`;
-        const cb = h('input', { type: 'checkbox' });
-        cb.checked = refs.has(ref);
-        cb.addEventListener('change', () => { cb.checked ? refs.add(ref) : refs.delete(ref); count.textContent = `${refs.size} selected`; });
-        return h('label', { class: 'mmenu-item' }, cb, h('span', { class: 'grow' }, m.label), h('span', { class: 'muted' }, m.task === 'stt' ? 'speech' : 'text'));
+        const sw = UI.toggle(refs.has(ref), (on) => { on ? refs.add(ref) : refs.delete(ref); count.textContent = `${picked().length} selected`; }, m.label);
+        const item = h('div', { class: 'mmenu-item' }, h('span', { class: 'grow' }, m.label), sw);
+        item.addEventListener('click', (e) => { if (!sw.contains(e.target)) sw.click(); });
+        return item;
       }));
-      if (!hits.length) list.append(h('div', { class: 'muted', style: { padding: '10px' } }, q ? 'Nothing matches that.' : 'No models yet.'));
-      count.textContent = `${refs.size} selected`;
+      if (!hits.length) list.append(h('div', { class: 'muted', style: { padding: '10px' } }, q ? 'Nothing matches that.' : task === 'stt' ? 'No speech models.' : 'No text models.'));
+      count.textContent = `${picked().length} selected`;
     };
     search.addEventListener('input', draw);
     draw();
@@ -361,8 +321,10 @@
     api.providerModels(p.id).then((r) => {
       if (!box.isConnected) return;
       if (!r || !r.ok) { note.textContent = r?.error || 'Could not load models'; return; }
-      (r.models || []).forEach((m) => { if (!known.has(m.id)) known.set(m.id, m); });
-      note.textContent = `${known.size} models`;
+      const theirs = r.models || [];
+      if (theirs.length) live = new Set(theirs.map((m) => m.id));
+      theirs.filter((m) => m.task === task).forEach((m) => { if (!known.has(m.id)) known.set(m.id, m); });
+      note.textContent = `${withoutDatedCopies([...known.values()].filter((m) => !live || live.has(m.id)), () => false).length} models`;
       draw();
     }).catch(() => {
       if (!box.isConnected) return;
@@ -370,16 +332,18 @@
     });
     const add = UI.btn('Add selected', { variant: 'sm primary', onClick: async () => {
       add.disabled = true;
-      const existingMap = new Map((p.models || []).map((m) => [m.id, m]));
-      const picked = [...known.values()].filter((m) => refs.has(`${p.id}::${m.id}`));
-      const models = picked.map((m) => existingMap.get(m.id) || { tier: 'decent', ...m });
-      const checkedIds = new Set(models.map((m) => m.id));
+      const existing = new Map((p.models || []).map((m) => [m.id, m]));
+      const chosen = picked().map((m) => existing.get(m.id) || { tier: 'decent', ...m });
+      const chosenIds = new Set(chosen.map((m) => m.id));
+      // the other kind's models are kept as they are; of this kind, only the chosen ones
+      const models = [...(p.models || []).filter((m) => m.task !== task), ...chosen];
       const removedModels = new Set(p.removedModels || []);
-      for (const m of p.models || []) if (!checkedIds.has(m.id)) removedModels.add(m.id);
-      for (const id of checkedIds) removedModels.delete(id);
+      for (const m of p.models || []) if (m.task === task && !chosenIds.has(m.id)) removedModels.add(m.id);
+      for (const id of chosenIds) removedModels.delete(id);
+      const otherShown = (App.cfg().shownModels || []).filter((r) => !mine(r) || existing.get(r.slice(p.id.length + 2))?.task !== task);
       await api.saveProvider({ ...p, models, removedModels: [...removedModels] });
-      await api.set('shownModels', [...(App.cfg().shownModels || []).filter((r) => !r.startsWith(p.id + '::')), ...models.map((m) => `${p.id}::${m.id}`)]);
-      UI.toast(`${models.length} model${models.length === 1 ? '' : 's'} from ${p.name}`, 'ok');
+      await api.set('shownModels', [...otherShown, ...chosen.map((m) => `${p.id}::${m.id}`)]);
+      UI.toast(`${chosen.length} ${task === 'stt' ? 'speech' : 'text'} model${chosen.length === 1 ? '' : 's'} from ${p.name}`, 'ok');
       await refresh();
     } });
     box.append(search, list, h('div', { class: 'mmenu-foot' }, count, note, h('span', { class: 'grow' }), add));
@@ -388,15 +352,18 @@
 
   function servicesPanel() {
     const shownRefs = new Set(App.cfg().shownModels || []);
-    const services = App.cfg().providers.filter((p) => !onThisPc(p) && (!p.builtin || App.S.providerStatus[p.id]?.hasKey || p.models.some((m) => shownRefs.has(`${p.id}::${m.id}`))));
+    // only providers with models of the open tab's kind
+    const task = tab;
+    const services = App.cfg().providers.filter((p) => !onThisPc(p) && p.models.some((m) => m.task === task)
+      && (!p.builtin || App.S.providerStatus[p.id]?.hasKey || p.models.some((m) => shownRefs.has(`${p.id}::${m.id}`))));
     const ready = services.filter((p) => App.S.providerStatus[p.id]?.ready).length;
-    const fmt = App.cfg().models.format;
-    const inUse = fmt.routing === 'manual' ? fmt.primary : preview?.chat?.[0]?.ref;
+    const job = App.cfg().models[task === 'stt' ? 'stt' : 'format'];
+    const inUse = job.routing === 'manual' ? job.primary : task === 'stt' ? preview?.stt?.ref : preview?.chat?.[0]?.ref;
     const list = h('div', { class: 'mlist2' });
     const paint = () => {
       list.replaceChildren(...services.flatMap((p, i) => {
         const [label, kind] = statusOf(p);
-        const picked = p.models.filter((m) => shownRefs.has(`${p.id}::${m.id}`));
+        const picked = p.models.filter((m) => m.task === task && shownRefs.has(`${p.id}::${m.id}`));
         const open = openRows.has(p.id);
         const using = picked.some((m) => `${p.id}::${m.id}` === inUse);
         const row = h('div', { class: `mline${open ? ' open' : ''}`, role: 'button', tabindex: 0, 'aria-expanded': String(open), style: { '--i': i } },
@@ -409,7 +376,7 @@
         const toggle = () => { open ? openRows.delete(p.id) : openRows.add(p.id); paint(); };
         row.addEventListener('click', toggle);
         row.addEventListener('keydown', (e) => { if (e.key === 'Enter') toggle(); });
-        return open ? [row, modelMenu(p)] : [row];
+        return open ? [row, modelMenu(p, task)] : [row];
       }));
     };
     // every service is tested at the same time, and the page is redrawn once, when they have all answered
@@ -431,12 +398,12 @@
     } });
     testAll.disabled = !services.length;
     paint();
-    return h('section', { class: 'svc section' },
-      h('div', { class: 'svc-head' },
+    return h('section', { class: 'section svc' },
+      h('div', { class: 'sec-row' },
         h('div', null, h('h2', null, 'AI services', UI.badge(ready ? `${ready} ready` : 'None ready', ready ? 'good' : '')),
-          h('p', null, 'Open a provider to choose its models. Keys stay encrypted on this PC.')),
+          h('p', { class: 'desc' }, 'Open a provider to choose its models. Keys stay encrypted on this PC.')),
         h('div', { class: 'svc-acts' }, testAll, UI.btn('Add provider', { icon: 'plus', variant: 'sm primary', onClick: () => serviceModal() }))),
-      services.length ? list : h('div', { class: 'svc-empty' }, 'No providers yet. Click Add provider; OpenRouter is a good starting point.'));
+      h('div', { class: 'card flush' }, services.length ? list : h('div', { class: 'svc-empty' }, 'No providers yet. Click Add provider; OpenRouter is a good starting point.')));
   }
 
   // What Automatic would pick and Murmint 1's state are fetched before the page is drawn, so a change shows the
@@ -493,9 +460,13 @@
 
       root.append(h('div', { class: 'tabs', role: 'tablist' }, [['stt', 'Speech to text', 'mic'], ['chat', 'Formatting', 'textsize']].map(([id, label, ic]) =>
         h('button', { class: 'tab', role: 'tab', 'aria-selected': String(tab === id), on: { click: () => { tab = id; App.render(); } } }, icon(ic), label))));
-      root.append(tab === 'stt'
-        ? jobPanel({ task: 'stt', cfgKey: 'stt', extra: [modelLine('m1'), modelLine('edge')] })
-        : jobPanel({ task: 'chat', cfgKey: 'format', extra: [longText] }));
+      if (tab === 'stt') {
+        root.append(jobPanel({ task: 'stt', cfgKey: 'stt' }),
+          h('section', { class: 'section' }, h('h2', null, 'On this computer'), h('p', { class: 'desc' }, 'Free speech models that run offline. Nothing you say leaves this PC.'),
+            h('div', { class: 'card mloc' }, modelLine('m1'), modelLine('edge'))));
+      } else {
+        root.append(jobPanel({ task: 'chat', cfgKey: 'format', extra: [longText] }));
+      }
 
       root.append(servicesPanel());
 
