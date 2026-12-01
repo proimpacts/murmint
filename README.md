@@ -15,7 +15,7 @@ Hold <kbd>Ctrl</kbd>+<kbd>Win</kbd>, say what you want to say, let go. Murmint t
 
 <img src="docs/images/demo.gif" alt="Saying a message out loud and Murmint typing a clean version into a chat" width="100%">
 
-Speech runs free on your own PC with Murmint's own speech models: Murmint 1, or Murmint Edge if you want it faster and better with accents. You pick which to download when you set up, and can delete either later. For formatting it works with whichever AI you already pay for (OpenAI, Claude, Groq, Cloudflare, Gemini, OpenRouter and others), picked automatically or by price, or a model running on your own PC.
+Speech runs free on your own PC with Murmint's own speech models: Murmint 1, or Murmint Edge if you want it faster and better with accents. You pick which to download when you set up, and can delete either later. For formatting it works with whichever AI you already pay for (OpenAI, Claude, Groq, Cloudflare, Gemini, OpenRouter and others), picked automatically or by price, or with **Murmint Flux**, Murmint's own formatting model that runs on your PC for free.
 
 ## A look around
 
@@ -42,7 +42,7 @@ It also knows where you're typing. A Slack message stays short, an email gets a 
 
 1. Grab the installer from [murmint.app/download](https://murmint.app/download).
 2. During setup, pick your speech model: **Murmint 1**, **Murmint Edge** (faster and better with accents), both, or skip to use an AI provider instead. You can download or delete either later under **Models**.
-3. For formatting, open **Models** and paste an API key. Cloudflare and Groq both have free tiers.
+3. For formatting, open **Models** and paste an API key (Cloudflare and Groq both have free tiers), or download **Murmint Flux** under **Models > Formatting** to format on your PC for free.
 4. Click into any text box, hold <kbd>Ctrl</kbd>+<kbd>Win</kbd> and talk.
 
 Windows might show a SmartScreen warning because the installer isn't signed yet. **More info → Run anyway** gets past it.
@@ -68,12 +68,13 @@ It stands on [nnnoiseless](https://github.com/jneem/nnnoiseless) (RNNoise) for n
 
 ## Models and providers
 
-These are the models Murmint makes itself. For formatting, and for speech if you'd rather, Murmint works with the AI provider you add under **Models**, and picks **Automatic** (the best model you've set up), **Cheapest**, or the one you choose.
+These are the models Murmint makes itself, each under its job in **Models** with a Download and a Delete button. Murmint also works with the AI providers you add there, and picks **Automatic** (the best model you've set up), **Cheapest**, or the one you choose. If a model you picked fails, it tries a similar one, then the cheapest.
 
 | Model | What it does | Status |
 |---|---|---|
 | **Murmint 1** | Turns your voice into text on your own PC. Free, private and works offline. Built on OpenAI's [Whisper](https://github.com/openai/whisper) Tiny, run by [whisper.cpp](https://github.com/ggml-org/whisper.cpp). | The default speech model |
 | **Murmint Edge** | A faster speech model that handles accents and different pronunciations better. Free, private and works offline, in English, Chinese, Japanese, Korean and Cantonese. Built on [SenseVoice](https://github.com/FunAudioLLM/SenseVoice) Small, run by [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx). | New, optional download |
+| **Murmint Flux** | Formats what you say on your own PC: punctuation, fillers, lists and layout. Free, private and works offline. Built on LiquidAI's [LFM2.5-230M](https://huggingface.co/LiquidAI/LFM2.5-230M) (LFM Open License v1.0), run by [llama.cpp](https://github.com/ggml-org/llama.cpp). It's small, so a cloud provider still writes better. | New in 5.1, optional download under Formatting |
 
 ## Contributors
 
