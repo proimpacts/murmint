@@ -4,6 +4,15 @@
   !insertmacro MUI_PAGE_WELCOME
 !macroend
 
+!macro customInstall
+  ${ifNot} ${isUpdated}
+    ; a fresh install, even over kept data, starts with onboarding; the app removes this file once it has read it
+    CreateDirectory "$APPDATA\Murmint\data"
+    FileOpen $0 "$APPDATA\Murmint\data\installed" w
+    FileClose $0
+  ${endIf}
+!macroend
+
 !macro customUnInstall
   ${ifNot} ${isUpdated}
     ; the downloaded models and the sign-in go with the app, so a reinstall signs in again; an update keeps them

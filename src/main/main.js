@@ -247,6 +247,12 @@ app.whenReady().then(async () => {
   windows.onMainClosed = () => { if (!windows.quitting && shell.config?.general?.runInBackground === false) app.quit(); };
   migrateSecrets();
   await migrateAccount(dataDir);
+  // the installer leaves this after a fresh install (not an update), so onboarding shows again even with kept data
+  const installed = path.join(dataDir, 'installed');
+  if (fs.existsSync(installed)) {
+    store.set('onboarded', false);
+    try { fs.rmSync(installed); } catch { /* shown again next start */ }
+  }
 
   const ses = electronSession.defaultSession;
   ses.setPermissionRequestHandler((wc, permission, cb) => cb(permission === 'media' || permission === 'clipboard-sanitized-write'));
