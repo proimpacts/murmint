@@ -29,9 +29,6 @@ fn save(account: Option<&Value>) -> Result<(), String> {
 pub fn user() -> Value {
     saved().map(|a| a["user"].clone()).unwrap_or(Value::Null)
 }
-pub fn signed_in() -> bool {
-    saved().is_some()
-}
 /// The sign-in token, for downloads that need it (the update installer)
 pub fn token() -> Option<String> {
     saved().and_then(|a| a["token"].as_str().map(String::from))

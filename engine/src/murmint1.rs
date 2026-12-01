@@ -298,8 +298,9 @@ pub async fn remove() -> Value {
 }
 
 async fn after_download() {
-    let open = crate::account::signed_in() && core::get().store.lock().unwrap().config["onboarded"] == json!(true);
-    if open {
+    // signing in is optional, so a finished onboarding is all it takes (a reinstall that kept its data counts)
+    let onboarded = core::get().store.lock().unwrap().config["onboarded"] == json!(true);
+    if onboarded {
         use_it().await;
     }
 }
