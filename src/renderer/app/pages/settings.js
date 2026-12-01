@@ -17,12 +17,12 @@
   const ORDER = ['Ctrl', 'Alt', 'Shift', 'Win'];
   const sortCombo = (keys) => [...keys].sort((a, b) => { const ia = ORDER.indexOf(a), ib = ORDER.indexOf(b); return (ia < 0 ? 9 : ia) - (ib < 0 ? 9 : ib); });
 
-  // Murmint account, signed in with Discord through murmint.app. Signing out goes back to the sign-in screen.
+  // Murmint account, signed in with Discord through murmint.app. It's optional: Murmint works without one.
   function accountRow() {
     const holder = h('div');
     const draw = (user) => holder.replaceChildren(user
       ? UI.row('Account', `Signed in as ${user.name}.`, UI.btn('Sign out', { variant: 'ghost sm', onClick: async () => { await api.signOut(); location.reload(); } }))
-      : UI.row('Account', 'Sign in with Discord to use Murmint.', UI.btn('Sign in', { variant: 'primary sm', onClick: signIn })));
+      : UI.row('Account', 'Optional. Sign in with Discord to link your Murmint account.', UI.btn('Sign in', { variant: 'primary sm', onClick: signIn })));
     async function signIn() {
       const codeBox = h('div', { class: 'link-code' }, '…');
       const close = UI.modal(h('div', null, h('h3', null, 'Sign in with Discord'),

@@ -451,16 +451,6 @@ input:focus, input:focus-visible, textarea:focus, textarea:focus-visible, [conte
 .onb-foot .grow { flex: 1; }
 .onb-foot .btn { height: 40px; padding: 0 22px; border-radius: 999px; font-size: 14px; font-weight: 600; }
 
-/* sign in */
-.onb-signin { display: grid; justify-items: start; gap: 16px; }
-.btn.discord { height: 46px; padding: 0 24px; border: 0; border-radius: 999px; background: #5865f2; color: #fff; font-size: 14.5px; font-weight: 600; box-shadow: 0 12px 28px -12px rgba(88, 101, 242, .8); }
-.btn.discord:hover { background: #4752c4; }
-.btn.discord img { width: 21px; height: 16px; filter: brightness(0) invert(1); }
-.onb-code { display: grid; gap: 14px; width: 100%; padding: 18px; border-radius: 18px; background: var(--surface); box-shadow: inset 0 0 0 1px var(--line); }
-.onb-code p { margin: 0; color: var(--text-2); font-size: 13.5px; line-height: 1.55; }
-.onb-code .link-code { margin: 0; background: var(--surface-2); }
-.onb-wait { display: flex; align-items: center; gap: 10px; color: var(--text-2); font-size: 13.5px; }
-
 /* where they heard of it */
 .onb-choices { display: flex; flex-wrap: wrap; gap: 8px; }
 .onb-chip { appearance: none; height: 38px; padding: 0 16px; border: 0; border-radius: 999px; background: var(--surface); box-shadow: inset 0 0 0 1px var(--line-strong); color: var(--text); font: 550 13.5px var(--font); cursor: pointer; transition: background-color .15s, box-shadow .15s, color .15s; }

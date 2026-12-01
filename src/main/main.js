@@ -211,8 +211,8 @@ function wireIpc() {
 
 app.on('second-instance', () => windows?.createMain());
 
-// Murmint needs a signed-in account and a finished onboarding before it records anything.
-const isOpen = () => !!shell.state?.account && shell.config?.onboarded === true;
+// Murmint needs a finished onboarding before it records anything. Signing in is optional, from Settings.
+const isOpen = () => shell.config?.onboarded === true;
 async function gate() {
   const open = isOpen();
   if (open) { await windows.ensureOverlay(); applySideEffects(); }

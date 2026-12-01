@@ -1,4 +1,4 @@
-// First run: sign in with Discord (required), where they heard about Murmint, Murmint 1 downloading, then the shortcuts.
+// First run: where they heard about Murmint, Murmint 1 downloading, then the shortcuts.
 // The answers are saved as they are given, so closing the window picks up at the same step next time.
 (function () {
   const { h } = UI;
@@ -60,16 +60,17 @@
       const app = document.getElementById('app');
       app.hidden = true; root.hidden = false;
 
-      let user = info.user, local = info.local, edge = info.edge || { installed: false, size: 0 };
+      let local = info.local, edge = info.edge || { installed: false, size: 0 };
       // which speech models to download; Murmint 1 is ticked to start with
       const want = { m1: true, edge: false };
       let started = local.installed || edge.installed || local.state === 'downloading' || edge.state === 'downloading';
       const saved = App.cfg().onboarding || {};
       let heard = saved.heardFrom || '';
-      let signing = null, keyIndex = 0;
+      let keyIndex = 0;
 
-      const steps = ['signin', 'heard', 'speech', 'keys'];
-      let step = !user ? 'signin' : !heard ? 'heard' : !(local.installed || edge.installed) ? 'speech' : 'keys';
+      // signing in is optional and lives in Settings
+      const steps = ['heard', 'speech', 'keys'];
+      let step = !heard ? 'heard' : !(local.installed || edge.installed) ? 'speech' : 'keys';
 
       const offs = [
         api.on('state:changed', (st) => { App.S = st; }),
@@ -85,18 +86,6 @@
         if (step === 'keys' && keyIndex > 0) { keyIndex--; recorder.stop(); draw(); return; }
         go(steps[steps.indexOf(step) - 1]);
       };
-
-      async function signIn() {
-        signing = { code: null, url: null };
-        draw();
-        const off = api.on('account:code', (c) => { if (signing) { signing = { code: c.userCode, url: c.verifyUrl }; draw(); } });
-        const r = await api.signIn();
-        off();
-        signing = null;
-        if (r.ok) { user = r.user; next(); return; }
-        draw();
-        if (!r.cancelled) UI.toast(r.error || 'Could not sign in', 'error');
-      }
 
       // Listens for the keys held down, and saves the combination once they are let go.
       const recorder = {
@@ -154,23 +143,6 @@
         h('h1', null, quiet && h('span', { class: 'dim' }, quiet + ' '), rest), sub && h('p', null, sub));
 
       const VIEWS = {
-        signin() {
-          if (user) return [head(['Signed in as', user.name], 'Continue to set up Murmint.')];
-          const body = signing
-            ? h('div', { class: 'onb-signin' },
-              h('div', { class: 'onb-code' },
-                h('p', null, 'Your browser opened murmint.app. Sign in with Discord there and check that this code matches:'),
-                h('div', { class: 'link-code' }, signing.code || '…'),
-                h('div', { class: 'onb-wait' }, UI.loader('Waiting'), 'Waiting for you to confirm')),
-              h('div', { class: 'flex' },
-                signing.url && UI.btn('Open the page again', { variant: 'ghost sm', onClick: () => window.open(signing.url) }),
-                UI.btn('Cancel', { variant: 'ghost sm', onClick: () => api.cancelSignIn() })))
-            : h('div', { class: 'onb-signin' },
-              h('button', { class: 'btn discord', on: { click: signIn } }, h('img', { src: '../assets/apps/discord.svg', alt: '' }), 'Sign in with Discord'),
-              h('p', { class: 'onb-note' }, 'Murmint only gets your public Discord profile: your name and picture. What you say and type is never sent to murmint.app.'));
-          return [head(['Welcome to', 'Murmint'], 'Sign in with your Discord account to get started.'), body];
-        },
-
         heard() {
           let other;
           const pick = (id) => { heard = id === 'other' ? (other && other.value.trim() ? 'other:' + other.value.trim() : 'other') : id; App.set('onboarding.heardFrom', heard); draw(); };
@@ -229,7 +201,6 @@
       };
 
       function canContinue() {
-        if (step === 'signin') return !!user;
         if (step === 'heard') return !!heard;
         if (step === 'speech') return started ? (!want.m1 || local.installed) && (!want.edge || edge.installed) : want.m1 || want.edge;
         return true;
@@ -262,7 +233,7 @@
         const last = step === 'keys' && keyIndex === KEYS.length - 1;
         const cont = UI.btn(last ? 'Start using Murmint' : step === 'speech' && !started ? 'Download' : 'Continue', { variant: 'primary', onClick: () => onContinue(cont) });
         cont.disabled = !canContinue();
-        const canBack = i > 0 && !(i === 1 && user) && !signing && step !== 'speech';
+        const canBack = i > 0 && step !== 'speech';
         // no download needed: speech can use an AI provider added under Models instead
         const skip = step === 'speech' && !(started && canContinue()) ? UI.btn('Skip', { variant: 'ghost', onClick: next }) : null;
         const foot = h('footer', { class: 'onb-foot' }, canBack ? UI.btn('Back', { variant: 'ghost', onClick: back }) : skip, h('span', { class: 'grow' }), cont);
