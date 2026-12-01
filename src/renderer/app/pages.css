@@ -215,7 +215,7 @@
 .apm-link .ic { width: 14px; height: 14px; }
 .apick { max-height: 330px; overflow-y: auto; margin: 0 -4px; padding: 0 4px 2px; }
 .apick-running { max-height: 190px; }
-.apick-head { position: sticky; top: 0; z-index: 1; padding: 10px 2px 6px; font-size: 11.5px; font-weight: 600; color: var(--text-3); background: var(--sheet); }
+.apick-head { position: sticky; top: 0; z-index: 1; padding: 10px 2px 6px; font-size: 11.5px; font-weight: 600; color: var(--text-3); background: var(--surface); }
 .apick-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 6px; }
 .apick-item { appearance: none; display: flex; align-items: center; gap: 10px; min-width: 0; padding: 7px 10px 7px 7px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--text); font: inherit; font-size: 13px; font-weight: 500; text-align: left; cursor: pointer; transition: border-color 120ms, background-color 120ms; }
 :root[data-theme='light'] .apick-item { background: #fff; }

@@ -157,17 +157,19 @@
   const LOCAL = 'murmint-local';
   const M1 = `${LOCAL}::whisper-tiny`;
   const EDGE_ID = 'murmint-edge', EDGE = `${EDGE_ID}::sensevoice-small`;
-  const onThisPc = (p) => p && (p.id === LOCAL || p.id === EDGE_ID);
+  const FLUX_ID = 'murmint-flux', FLUX = `${FLUX_ID}::flux-1`;
+  const onThisPc = (p) => p && (p.id === LOCAL || p.id === EDGE_ID || p.id === FLUX_ID);
 
-  // Murmint's own speech models (Murmint 1 and Murmint Edge), shown inside the Speech panel: download, progress and
-  // delete. Progress repaints only that model's line.
+  // Murmint's own models, shown under their job: Murmint 1 and Murmint Edge for speech, Murmint Flux for formatting.
+  // Download, progress and delete; progress repaints only that model's line.
   const LOCAL_MODELS = {
     m1: { key: undefined, name: 'Murmint 1', note: 'Free, private, works offline.' },
     edge: { key: 'edge', name: 'Murmint Edge', note: 'Faster and better with accents. Free, private, works offline.' },
+    flux: { key: 'flux', name: 'Murmint Flux', note: 'Formats what you say on this computer. Free, private, works offline.' },
   };
-  const localSt = { m1: null, edge: null }, paintLocal = {};
+  const localSt = { m1: null, edge: null, flux: null }, paintLocal = {};
   api.on('local:progress', (p) => {
-    const id = p.model === 'edge' ? 'edge' : 'm1';
+    const id = p.model === 'edge' || p.model === 'flux' ? p.model : 'm1';
     if (!localSt[id]) return;
     localSt[id] = { ...localSt[id], ...p, installed: p.state === 'installed' || (localSt[id].installed && p.state !== 'none') };
     if (paintLocal[id]) paintLocal[id]();
@@ -229,7 +231,8 @@
       { value: CHEAP, label: 'Cheapest' },
       ...(task === 'stt' ? [{ group: 'On this computer', options: [{ value: M1, label: 'Murmint 1 (free)' },
         ...(App.cfg().providers.some((x) => x.id === EDGE_ID) ? [{ value: EDGE, label: 'Murmint Edge (free)' }] : [])] }] : []),
-      ...groups.map((g) => ({ ...g, options: g.options.filter((o) => o.value !== M1 && o.value !== EDGE) })).filter((g) => g.options.length),
+      ...(task === 'chat' && App.cfg().providers.some((x) => x.id === FLUX_ID) ? [{ group: 'On this computer', options: [{ value: FLUX, label: 'Murmint Flux (free)' }] }] : []),
+      ...groups.map((g) => ({ ...g, options: g.options.filter((o) => o.value !== M1 && o.value !== EDGE && o.value !== FLUX) })).filter((g) => g.options.length),
     ];
     const pick = (v) => {
       if (v === AUTO || v === CHEAP) App.set(`${path}.routing`, v === AUTO ? 'auto' : 'cheapest', { render: true });
@@ -368,7 +371,7 @@
         const using = picked.some((m) => `${p.id}::${m.id}` === inUse);
         const row = h('div', { class: `mline${open ? ' open' : ''}`, role: 'button', tabindex: 0, 'aria-expanded': String(open), style: { '--i': i } },
           logo(logoKey(p), p.name),
-          h('div', { class: 'grow' }, h('b', null, p.name, using ? h('span', { class: 'in-use' }, 'In use') : ''),
+          h('div', { class: 'grow' }, h('b', null, p.name, using ? h('span', { class: 'in-use' }, h('i', { class: 'in-use-bars' }, h('i'), h('i'), h('i')), 'In use') : ''),
             h('span', null, picked.length ? picked.map((m) => m.label).join(', ') : 'No models chosen yet')),
           speed(results[p.id]) || h('span', { class: `ms ${kind}` }, label),
           h('button', { class: 'btn icon', type: 'button', title: 'Key and address', 'aria-label': `Edit ${p.name}`, on: { click: (e) => { e.stopPropagation(); serviceModal(p); } } }, icon('gear')),
@@ -400,7 +403,7 @@
     paint();
     return h('section', { class: 'section svc' },
       h('div', { class: 'sec-row' },
-        h('div', null, h('h2', null, 'AI services', UI.badge(ready ? `${ready} ready` : 'None ready', ready ? 'good' : '')),
+        h('div', null, h('h2', null, 'AI services', h('span', { class: `ready-count${ready ? ' on' : ''}` }, h('i'), ready ? `${ready} ready` : 'None ready')),
           h('p', { class: 'desc' }, 'Open a provider to choose its models. Keys stay encrypted on this PC.')),
         h('div', { class: 'svc-acts' }, testAll, UI.btn('Add provider', { icon: 'plus', variant: 'sm primary', onClick: () => serviceModal() }))),
       h('div', { class: 'card flush' }, services.length ? list : h('div', { class: 'svc-empty' }, 'No providers yet. Click Add provider; OpenRouter is a good starting point.')));
@@ -428,8 +431,8 @@
   async function load(key) {
     loading = true;
     try {
-      const [r, m1, edge] = await Promise.all([api.routerPreview(), localSt.m1 || api.localModels(), localSt.edge || api.localModels('edge'), new Promise((ok) => setTimeout(ok, 260))]);
-      preview = r; localSt.m1 = m1; localSt.edge = edge; shownFor = key; justLoaded = true;
+      const [r, m1, edge, flux] = await Promise.all([api.routerPreview(), localSt.m1 || api.localModels(), localSt.edge || api.localModels('edge'), localSt.flux || api.localModels('flux'), new Promise((ok) => setTimeout(ok, 260))]);
+      preview = r; localSt.m1 = m1; localSt.edge = edge; localSt.flux = flux; shownFor = key; justLoaded = true;
     } catch { shownFor = key; }
     loading = false;
     if (App.page === 'models') App.render();
@@ -466,6 +469,11 @@
             h('div', { class: 'card mloc' }, modelLine('m1'), modelLine('edge'))));
       } else {
         root.append(jobPanel({ task: 'chat', cfgKey: 'format', extra: [longText] }));
+        // only a Murmint that came with Murmint Flux offers it
+        if (localSt.flux?.available || localSt.flux?.installed) {
+          root.append(h('section', { class: 'section' }, h('h2', null, 'On this computer'), h('p', { class: 'desc' }, 'A free formatting model that runs offline. Nothing you say leaves this PC.'),
+            h('div', { class: 'card mloc' }, modelLine('flux'))));
+        }
       }
 
       root.append(servicesPanel());

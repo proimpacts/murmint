@@ -177,11 +177,11 @@
       ];
     },
     appearance(cfg) {
-      const sw = (id, color) => h('button', { class: 'swatch', style: { background: color }, 'aria-pressed': String(cfg.appearance.accent === id), title: id, 'aria-label': `${id} accent`, on: { click: () => { App.set('appearance.accentPicked', true); App.set('appearance.accent', id, { render: true }); } } });
+      const sw = (id, color) => h('button', { class: 'swatch', style: { background: `${color} border-box` }, 'aria-pressed': String(cfg.appearance.accent === id), title: id, 'aria-label': `${id} accent`, on: { click: () => { App.set('appearance.accentPicked', true); App.set('appearance.accent', id, { render: true }); } } });
       return [
         group('Look', null,
           UI.row('Theme', null, UI.seg([{ value: 'system', label: 'Auto' }, { value: 'light', label: 'Light' }, { value: 'dark', label: 'Dark' }], cfg.appearance.theme, (v) => App.set('appearance.theme', v))),
-          UI.row('Accent', 'Orange by default.', h('div', { class: 'flex' }, [['ember', '#ff6a1f'], ['mono', 'linear-gradient(135deg,#f4f4f5 50%,#0c0c0e 50%)'], ['mint', '#4fd1a5'], ['sky', '#5aa9ff'], ['rose', '#ff6f91']].map(([i, c]) => sw(i, c))))),
+          UI.row('Accent', 'Orange by default.', h('div', { class: 'flex' }, [['ember', '#ff6a1f'], ['mono', 'linear-gradient(135deg,#f4f4f5 50%,#0c0c0e 50%)'], ['amber', '#f5b83d'], ['lime', '#a3e635'], ['mint', '#4fd1a5'], ['sky', '#5aa9ff'], ['violet', '#a78bfa'], ['rose', '#ff6f91'], ['red', '#ff5a52']].map(([i, c]) => sw(i, c))))),
         group('Dictation pill', 'The small pill at the edge of your screen shows when Murmint is listening. Drag it to move it; it settles in the middle of the nearest edge: left, right, top or bottom.',
           UI.row('Show when idle', 'Off: the pill only shows while you dictate.', UI.toggle(cfg.appearance.pillIdle !== false, (v) => App.set('appearance.pillIdle', v))),
           UI.row('Style', 'Attached joins the pill to the edge of the screen.', UI.seg([{ value: 'floating', label: 'Floating' }, { value: 'attached', label: 'Attached' }], cfg.appearance.pillStyle === 'attached' ? 'attached' : 'floating', (v) => App.set('appearance.pillStyle', v))),

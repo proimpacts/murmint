@@ -329,6 +329,14 @@ fn chatty() -> &'static Regex {
         r"(?i)^\W*(?:sure|certainly|absolutely|of course|okay|ok\b|alright|great|here(?:'s| is| you go| are)|below is|i(?:'ll| will| can| cannot|'m| am| can't)|let me|as an ai|sorry|unfortunately|your (?:prompt|text|message|email|request))\b"
     )
 }
+// A whole line that is an assistant's sign-off, not dictation
+fn sign_off() -> &'static Regex {
+    re!(r"(?i)^\W*(?:(?:is there )?anything else(?: i can (?:help|do)[^\n]*)?|hope (?:this|that) helps[^\n]*|let me know if (?:you need|there's|there is) anything else[^\n]*)\W*$")
+}
+fn said_sign_off(input: &str) -> bool {
+    let i = input.to_lowercase();
+    ["anything else", "hope this helps", "hope that helps"].iter().any(|p| i.contains(p))
+}
 fn is_match(re: &Regex, s: &str) -> bool {
     re.is_match(s).unwrap_or(false)
 }
@@ -361,6 +369,11 @@ fn check(output: &str, input: &str, allow_short: bool, rewrite: bool, expand: bo
         t = chars[1..chars.len() - 1].iter().collect();
     }
     let t = t.trim().to_string();
+    // a chatbot sign-off tacked onto the end ("Anything else I can help with?"), unless it was said
+    let t = match t.rsplit_once('\n') {
+        Some((body, last)) if is_match(sign_off(), last) && !said_sign_off(input) => body.trim_end().to_string(),
+        _ => t,
+    };
     if t.is_empty() {
         return None;
     }
@@ -404,6 +417,19 @@ fn check(output: &str, input: &str, allow_short: bool, rewrite: bool, expand: bo
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_chatbot_sign_off_on_the_last_line_is_dropped_unless_it_was_said() {
+        let said = "um yeah so i was thinking we could uh hop on a call at three if that works for you";
+        let clean = "Yeah, I was thinking we could hop on a call at three if that works for you.";
+        assert_eq!(sanitize(&format!("{clean}\n\nAnything else I can help with?"), said, false, false).as_deref(), Some(clean));
+        assert_eq!(sanitize(&format!("{clean}\n\nIs there anything else?"), said, false, false).as_deref(), Some(clean));
+        let list = "For the trip, I need:\n- Passport\n- Charger";
+        assert_eq!(sanitize(&format!("{list}\n\nAnything else?"), "for the trip i need my passport and charger", true, true).as_deref(), Some(list));
+        // said out loud, so it stays
+        let asked = "Can you check the report?\nAnything else?";
+        assert_eq!(sanitize(asked, "can you check the report anything else", false, false).as_deref(), Some(asked));
+    }
 
     #[test]
     fn the_context_is_wrapped_safely_and_only_when_there_is_some() {

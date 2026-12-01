@@ -3,151 +3,138 @@
 <title>Murmint Setup</title>
 <style>
   /* base.css */
-  .tag { align-self: flex-start; margin-bottom: 14px; padding: 4px 12px; border-radius: 999px; background: var(--orange-soft); color: #e2560f; font-size: 12px; font-weight: 700; }
-  .points { margin: 26px 0 0; padding: 0; list-style: none; display: grid; gap: 14px; }
-  .points li { display: flex; gap: 14px; align-items: center; }
-  .points li b { display: block; font-weight: 650; font-size: 14px; }
-  .points li span { color: var(--dim); font-size: 12.5px; }
-  .points .pi { flex: none; width: 38px; height: 38px; border-radius: 12px; display: grid; place-items: center; background: var(--card); box-shadow: 0 0 0 1px var(--line), 0 8px 18px -12px rgba(255, 106, 31, .6); }
-  .points svg { width: 18px; height: 18px; stroke: var(--orange); stroke-width: 1.9; fill: none; stroke-linecap: round; stroke-linejoin: round; }
-  .field { margin-top: 24px; }
-  .field label { display: block; font-size: 12.5px; font-weight: 650; color: var(--dim); margin-bottom: 8px; }
-  .path { display: flex; gap: 8px; }
-  .path div { flex: 1; min-width: 0; height: 44px; display: flex; align-items: center; padding: 0 16px; border-radius: 14px; background: var(--card); box-shadow: 0 0 0 1px var(--line); font-size: 13px; color: var(--body); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-  .path .btn { height: 44px; padding: 0 18px; border-radius: 14px; }
-  .howto { margin-top: 22px; padding: 14px 16px; color: var(--body); max-width: 400px; }
+  .tag.version { align-self: flex-start; margin-bottom: 16px; }
 </style></head>
 <body>
 <div class="app">
-  <header class="top">
-    <div class="brand"><img src="assets/logo.svg" alt="">Murmint</div>
-    <div class="bar">
-      <button class="min" data-act="min" aria-label="Minimise"><svg viewBox="0 0 16 16"><path d="M3.5 8h9"/></svg></button>
-      <button class="x" data-act="close" aria-label="Close"><svg viewBox="0 0 16 16"><path d="M4 4l8 8M12 4l-8 8"/></svg></button>
+  <header class="titlebar">
+    <img src="assets/logo.svg" alt=""><b>Murmint</b>
+    <div class="wctl">
+      <button class="wc min" data-act="min" aria-label="Minimise" title="Minimise"><svg viewBox="0 0 12 12"><path d="M3.2 6h5.6"/></svg></button>
+      <button class="wc x" data-act="close" aria-label="Close" title="Close"><svg viewBox="0 0 12 12"><path d="M3.7 3.7l4.6 4.6M8.3 3.7L3.7 8.3"/></svg></button>
     </div>
   </header>
 
   <div class="main">
-    <section class="col">
-      <div class="page on" id="p-welcome">
-        <span class="tag">Version 5.0</span>
-        <h2>Talk.<br>It types.</h2>
-        <p class="lead">Hold a shortcut, speak, and clean, formatted text appears where your cursor is.</p>
+    <div class="pages">
+      <section class="page on" id="p-welcome">
+        <span class="tag version">Version 5.1</span>
+        <h1><span class="dim">Talk.</span><br>It types.</h1>
+        <p class="lead">Hold a shortcut, speak, and <b>clean, formatted text</b> appears where your cursor is.</p>
         <ul class="points">
-          <li><span class="pi"><svg viewBox="0 0 24 24"><path d="M12 3a3 3 0 0 1 3 3v5a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3zM5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/></svg></span><div><b>Murmint 1 built in</b><span>Free speech to text that runs on your PC.</span></div></li>
-          <li><span class="pi"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h10M4 18h13"/></svg></span><div><b>Formats for every app</b><span>Emails, chats, lists and prompts for AI.</span></div></li>
-          <li><span class="pi"><svg viewBox="0 0 24 24"><path d="M12 3l7 3v6c0 4-3 7.5-7 9-4-1.5-7-5-7-9V6z"/></svg></span><div><b>Private</b><span>Keys stay on your PC. Audio is never stored.</span></div></li>
+          <li><span class="tile" data-ic="mic"></span><div><b>Murmint 1 built in</b><span>Free speech to text that runs on your PC.</span></div></li>
+          <li><span class="tile" data-ic="wand"></span><div><b>Formats for every app</b><span>Emails, chats, lists and prompts for AI.</span></div></li>
+          <li><span class="tile" data-ic="shield"></span><div><b>Private</b><span>Keys stay on your PC. Audio is never stored.</span></div></li>
         </ul>
-      </div>
+      </section>
 
-      <div class="page" id="p-options">
-        <h2>Where should<br>it go?</h2>
+      <section class="page" id="p-options">
+        <h1><span class="dim">Where should</span><br>it go?</h1>
         <p class="lead">The defaults suit most people.</p>
-        <div class="field"><label>Install location</label><div class="path"><div id="dir"></div><button class="btn ghost" data-act="browse">Change</button></div></div>
-        <div class="opt" role="switch" aria-checked="true" id="o-desktop"><div><b>Desktop shortcut</b><span>An icon on your desktop</span></div><i class="sw"></i></div>
-        <div class="opt" role="switch" aria-checked="true" id="o-launch"><div><b>Open Murmint when done</b><span>It waits in your system tray</span></div><i class="sw"></i></div>
-      </div>
+        <div class="card">
+          <div class="row"><span class="tile" data-ic="download"></span><div class="grow"><div class="t">Install location</div><div class="d path" id="dir"></div></div><button class="btn sm" data-act="browse">Change</button></div>
+        </div>
+        <div class="card">
+          <div class="row toggle"><div class="grow"><div class="t">Desktop shortcut</div><div class="d">An icon on your desktop</div></div><button class="switch" role="switch" aria-checked="true" id="o-desktop" aria-label="Desktop shortcut"></button></div>
+          <div class="row toggle"><div class="grow"><div class="t">Open Murmint when done</div><div class="d">It waits in your system tray</div></div><button class="switch" role="switch" aria-checked="true" id="o-launch" aria-label="Open Murmint when done"></button></div>
+        </div>
+      </section>
 
-      <div class="page" id="p-installing">
-        <h2>Installing</h2>
-        <p class="lead">A few seconds. Here's what it does while you wait.</p>
+      <section class="page" id="p-installing">
+        <h1 id="i-title">Installing</h1>
+        <p class="lead" id="i-lead">A few seconds. Here's what it does while you wait.</p>
         <div class="progress"><i id="bar"></i></div>
-        <div class="pct"><span id="status">Preparing</span><span id="pct">0%</span></div>
+        <div class="pct"><span id="status">Preparing</span><b id="pct">0%</b></div>
         <div class="err" id="err"></div>
-      </div>
+      </section>
 
-      <div class="page" id="p-done">
-        <div class="badge"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></div>
-        <h2>You're all set</h2>
-        <p class="lead">When Murmint opens, sign in with Discord. It downloads Murmint 1 and lets you pick your shortcuts.</p>
-        <div class="howto card">Then add an AI provider in <b>Models</b> and Murmint formats everything you say.</div>
-      </div>
-    </section>
+      <section class="page" id="p-done">
+        <span class="ok"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span>
+        <h1><span class="dim">You're</span><br>all set</h1>
+        <p class="lead">Two things to do when Murmint opens:</p>
+        <div class="card">
+          <div class="row"><span class="tile" data-ic="users"></span><div class="grow"><div class="t">Sign in with Discord</div><div class="d">It downloads Murmint 1 and lets you pick your shortcuts.</div></div></div>
+          <div class="row"><span class="tile" data-ic="models"></span><div class="grow"><div class="t">Add an AI provider in Models</div><div class="d">Then Murmint formats everything you say.</div></div></div>
+        </div>
+      </section>
+    </div>
 
-    <section class="stage" id="stage"></section>
+    <section class="stage" id="stage"><div class="caption" id="caption"></div></section>
   </div>
 
-  <footer class="foot">
-    <ol class="steps" id="steps"><li class="now"></li><li></li><li></li><li></li></ol>
-    <span class="step-name" id="step-name">Welcome</span>
+  <footer class="actions">
     <span class="note" id="note"></span>
     <button class="btn ghost" data-act="back" id="b-back" hidden>Back</button>
     <button class="btn primary" id="b-go" data-act="next">Get started</button>
   </footer>
 </div>
 <script>
+  /* icons.js */
   const ASSET = {};
   const send = (m) => window.ipc.postMessage(typeof m === 'string' ? m : JSON.stringify(m));
   const $ = (id) => document.getElementById(id);
   const on = (id) => $(id).getAttribute('aria-checked') === 'true';
+  document.querySelectorAll('[data-ic]').forEach((el) => { el.innerHTML = ICONS[el.dataset.ic]; });
 
-  // Each page names its step and sets the buttons in the bottom bar
+  // Each page sets the buttons in the bar along the bottom
   const PAGES = [
-    { id: 'welcome', name: 'Welcome', note: 'Installs for your account. No administrator rights needed.', go: ['next', 'Get started'] },
-    { id: 'options', name: 'Options', note: 'By installing you accept the Murmint terms of service.', go: ['install', 'Install'], back: true },
-    { id: 'installing', name: 'Install', note: '' },
-    { id: 'done', name: 'Done', note: '', go: ['finish', 'Open Murmint'] },
+    { id: 'welcome', note: 'Installs for your account. No administrator rights needed.', go: ['next', 'Get started'] },
+    { id: 'options', note: 'By installing you accept the Murmint terms of service.', go: ['install', 'Install'], back: true },
+    { id: 'installing', note: '' },
+    { id: 'done', note: '', go: ['finish', 'Open Murmint'] },
   ];
-  let page = 0, updateStart = 0;
+  let updateStart = 0;
   const show = (i) => {
-    page = i;
     const p = PAGES[i];
     PAGES.forEach((q, k) => $('p-' + q.id).classList.toggle('on', k === i));
-    document.querySelectorAll('#steps li').forEach((d, k) => { d.classList.toggle('done', k < i); d.classList.toggle('now', k === i); });
-    $('step-name').textContent = p.name;
     $('note').textContent = p.note;
     $('b-back').hidden = !p.back;
     $('b-go').hidden = !p.go;
     if (p.go) { $('b-go').dataset.act = p.go[0]; $('b-go').textContent = p.id === 'done' && !on('o-launch') ? 'Close' : p.go[1]; }
   };
 
-  const APPS = {
-    discord: ['discord.svg', 'Discord'], slack: ['slack.svg', 'Slack'], teams: ['teams.svg', 'Teams'], whatsapp: ['whatsapp.svg', 'WhatsApp'],
-    outlook: ['outlook.svg', 'Outlook'], word: ['word.svg', 'Word'], notion: ['notion.svg', 'Notion'], vscode: ['vscode.svg', 'VS Code'],
-    cursor: ['cursor.svg', 'Cursor'], claude: ['claude.svg', 'Claude'], chrome: ['chrome.svg', 'Chrome'], figma: ['figma.svg', 'Figma'],
-    github: ['github.svg', 'GitHub Desktop'], jetbrains: ['jetbrains.svg', 'JetBrains'],
-    visualstudio: ['visualstudio.svg', 'Visual Studio'], notepad: ['notepad.svg', 'Notepad'],
+  // The stage plays the demos from murmint.app one after another. The chat one uses a chat app found on this PC.
+  const said = (text) => `<div class="said"><span class="said-dots"><i></i><i></i><i></i></span><span>${text}</span></div>`;
+  const win = (icon, name, where, body, logo) => `<div class="window"><div class="win-bar"><i class="win-ico${logo ? ' logo' : ''}"><img src="${ASSET[icon]}" alt=""></i><b>${name}</b><span class="dim">${where}</span><span class="win-dots"><i></i><i></i><i></i></span></div><div class="win-body">${body}</div></div>`;
+  const CHATS = {
+    discord: ['discord.svg', 'Discord', '#launch', 'um what’s the plan for the the launch uh like just to confirm', '<span class="cut">Um,</span> what’s the plan for <span class="cut">the the</span> launch, <span class="cut">uh, like,</span> just to confirm?'],
+    slack: ['slack.svg', 'Slack', '#team', 'let’s meet at 8:30 no wait 9 instead', 'Let’s meet at <span class="cut">8:30, no wait,</span> 9.'],
+    teams: ['teams.svg', 'Teams', 'Chat', 'can you move the call to three no wait four', 'Can you move the call to <span class="cut">3, no wait,</span> 4?'],
+    whatsapp: ['whatsapp.svg', 'WhatsApp', 'Chat', 'um I will be there in like five minutes', '<span class="cut">Um,</span> I’ll be there in <span class="cut">like</span> 5 minutes.'],
   };
-  const LIGHT_LOGOS = new Set(['jetbrains']);
-  const tile = (id) => '<i class="ico' + (LIGHT_LOGOS.has(id) ? ' dk' : '') + '"><img src="' + ASSET[APPS[id][0]] + '" alt=""></i>';
-
-  const DEMOS = {
-    discord: ['um what’s the plan for the the launch uh like just to confirm', '#launch', '<span class="cut">Um,</span> what’s the plan for <span class="cut">the the</span> launch, <span class="cut">uh, like,</span> just to confirm?'],
-    slack: ['let’s meet at 8:30 no wait 9 instead', '#team', 'Let’s meet at <span class="cut">8:30, no wait,</span> 9.'],
-    teams: ['can you move the call to three no wait four', 'Chat', 'Can you move the call to <span class="cut">3, no wait,</span> 4?'],
-    whatsapp: ['I will be there in five minutes', 'Chat', 'I’ll be there in 5 minutes.'],
-    notion: ['I went to the store <span class="pause">short pause</span> I bought some milk', 'Journal', 'I went to the store<span class="add">,</span> I bought some milk.'],
-    outlook: ['hey maria thanks for the proposal can you send the timeline by friday', 'New message', '<span class="add">Hi</span> Maria<span class="add">,</span><br>Thanks for the proposal<span class="add">.</span> Can you send the timeline by Friday<span class="add">?</span>'],
-    word: ['the quarterly results were ahead of plan across every region', 'Document', 'The quarterly results were ahead of plan across every region<span class="add">.</span>'],
-    vscode: ['call it fetch user profile in camel case', 'index.js', 'fetchUserProfile'],
-    cursor: ['call it fetch user profile in camel case', 'index.js', 'fetchUserProfile'],
-    claude: ['write me a short plan for the week', 'New chat', 'Write me a short plan for the week<span class="add">.</span>'],
-    notepad: ['list these items milk eggs bread and coffee', 'Untitled', '- Milk<br>- Eggs<br>- Bread<br>- Coffee'],
+  const chatScene = (id) => {
+    const [icon, name, where, text, out] = CHATS[id];
+    return ['Removes filler words', 'Ums, uhs and repeats are dropped.', said(text) + win(icon, name, where, out)];
   };
-  const DEMO_ORDER = ['discord', 'slack', 'teams', 'whatsapp', 'notion', 'outlook', 'word', 'vscode', 'cursor', 'claude', 'notepad'];
-
-  // The stage plays what Murmint does in up to four of the apps found on this PC: the pill listens, then the tidy
-  // text lands in the app.
-  const wave = '<span class="wave">' + [0, .15, .3, .45, .6, .45, .3].map((d) => '<i style="animation-delay:' + d + 's"></i>').join('') + '</span>';
-  const scene = (id, [text, where, out]) => '<div class="scene"><div class="pill">' + tile(id) + wave + '</div>'
-    + '<div class="said">“' + text + '”</div>'
-    + '<div class="window"><div class="win-bar">' + tile(id) + '<b>' + APPS[id][1] + '</b><span class="dim">' + where + '</span></div><div class="win-body">' + out + '</div></div></div>';
-  let sceneAt = -1, sceneTimer;
-  const nextScene = () => { const s = [...document.querySelectorAll('.scene')]; if (!s.length) return; s.forEach((c) => c.classList.remove('on')); sceneAt = (sceneAt + 1) % s.length; s[sceneAt].classList.add('on'); };
-  const showApps = (ids) => {
-    const have = ids.filter((id) => DEMOS[id]);
-    const demos = [];
-    for (const id of DEMO_ORDER) {
-      if (!(have.length ? have : ['notepad']).includes(id) || demos.length === 4) continue;
-      if (id === 'cursor' && demos.includes('vscode')) continue;
-      demos.push(id);
-    }
-    $('stage').innerHTML = demos.map((id) => scene(id, DEMOS[id])).join('');
-    sceneAt = -1; nextScene();
-    clearInterval(sceneTimer); sceneTimer = setInterval(nextScene, 4800);
+  const SCENES = [
+    chatScene('discord'),
+    ['Pauses become commas', 'A breath mid-thought is a comma, not a full stop.',
+      said('I went to the store <span class="pause">short pause</span> I bought some milk') + win('notion.svg', 'Notion', 'Journal', 'I went to the store<span class="add">,</span> I bought some milk.')],
+    ['Lists, automatically', 'Name three or more things and Murmint makes the list.',
+      said('for the trip I’m gonna need my passport, the charger, some snacks and a jacket') + win('word.svg', 'Word', 'Trip plan', 'For the trip, I’m going to need:<ul><li>My passport</li><li>The charger</li><li>Some snacks</li><li>A jacket</li></ul>')],
+    ['Emails that look like emails', 'A greeting, short paragraphs and a sign-off.',
+      win('gmail.png', 'Gmail', 'New message', '<div class="mail-head"><span class="dim">To</span> Maria<br><span class="dim">Subject</span> Proposal</div>Hi Maria,<span class="mail-gap"></span>Thanks for sending the proposal. We want to move ahead. Can you share the timeline?<span class="mail-gap"></span>Thanks,<br>Alex')],
+    ['Your own rules', 'Add a rule and Murmint follows it every time.',
+      win('logo.svg', 'Murmint', 'Rules', '<div class="rule">Use British spelling<span class="switch" aria-checked="true"></span></div><div class="rule">Never use exclamation marks<span class="switch" aria-checked="true"></span></div><div class="rule">Sign emails "Cheers, Sam"<span class="switch" aria-checked="false"></span></div>', true)],
+    ['It learns your words', 'Names you keep saying get spelled right.',
+      win('logo.svg', 'Murmint', 'Vocabulary', '<div class="word"><b>Kubernetes</b><span class="tag">Suggested</span></div><div class="word"><b>Priya</b><span class="tag">Suggested</span></div><div class="word"><b>Supabase</b><span class="tag">Added</span></div>', true)],
+  ];
+  let at = -1, timer;
+  const paintStage = () => {
+    $('stage').querySelectorAll('.scene').forEach((s) => s.remove());
+    SCENES.forEach(([, , html]) => $('caption').insertAdjacentHTML('beforebegin', `<div class="scene">${html}</div>`));
   };
+  const next = () => {
+    const scenes = $('stage').querySelectorAll('.scene');
+    at = (at + 1) % scenes.length;
+    scenes.forEach((s, k) => s.classList.toggle('on', k === at));
+    const [title, line] = SCENES[at];
+    $('caption').innerHTML = `<div><b>${title}</b><span>${line}</span></div>`;
+  };
+  const play = () => { at = -1; paintStage(); next(); clearInterval(timer); timer = setInterval(next, 5200); };
 
-  document.querySelectorAll('.opt').forEach((o) => o.addEventListener('click', () => o.setAttribute('aria-checked', String(!on(o.id)))));
+  const flip = (sw) => sw.setAttribute('aria-checked', String(sw.getAttribute('aria-checked') !== 'true'));
+  document.querySelectorAll('.row.toggle').forEach((r) => r.addEventListener('click', () => flip(r.querySelector('.switch'))));
   document.addEventListener('click', (e) => {
     const b = e.target.closest('[data-act]'); if (!b) return;
     const a = b.dataset.act;
@@ -157,31 +144,37 @@
     else if (a === 'finish') send({ cmd: 'finish', launch: on('o-launch') });
     else send({ cmd: a });
   });
-  document.addEventListener('mousedown', (e) => { if (e.button === 0 && !e.target.closest('button, .opt, .path')) send({ cmd: 'drag' }); });
+  document.addEventListener('mousedown', (e) => { if (e.button === 0 && !e.target.closest('button, .row.toggle')) send({ cmd: 'drag' }); });
+  addEventListener('blur', () => document.body.classList.add('blur'));
+  addEventListener('focus', () => document.body.classList.remove('blur'));
 
   window.setup = {
-    dir(d) { $('dir').textContent = d; },
-    apps(ids) { showApps(ids); },
+    dir(d) { $('dir').textContent = d; $('dir').title = d; },
+    // the apps found on this PC: the chat demo uses the first chat app among them
+    apps(ids) {
+      const chat = ['discord', 'slack', 'teams', 'whatsapp'].find((id) => ids.includes(id));
+      if (chat) { SCENES[0] = chatScene(chat); play(); }
+    },
     progress(p, status) {
       $('bar').style.width = p + '%'; $('pct').textContent = Math.round(p) + '%'; if (status) $('status').textContent = status;
       if (updateStart && p > 8 && p < 100) {
         const left = Math.max(1, Math.round((Date.now() - updateStart) / 1000 * (100 - p) / p));
-        $('p-installing').querySelector('.lead').textContent = left < 60 ? `About ${left} second${left === 1 ? '' : 's'} left. Your settings and history stay as they are.` : `About ${Math.round(left / 60)} min left. Your settings and history stay as they are.`;
+        $('i-lead').textContent = left < 60 ? `About ${left} second${left === 1 ? '' : 's'} left. Your settings and history stay as they are.` : `About ${Math.round(left / 60)} min left. Your settings and history stay as they are.`;
       }
     },
     // started by Murmint's own update button: straight to the progress page, and Murmint reopens by itself after
     updating(version) {
       updateStart = Date.now();
       show(2);
-      $('p-installing').querySelector('h2').textContent = version ? `Updating to ${version}` : 'Updating Murmint';
-      $('p-installing').querySelector('.lead').textContent = 'Working out how long this takes. Your settings and history stay as they are.';
-      $('step-name').textContent = 'Update'; $('note').textContent = 'Murmint opens again when this is done.';
-      $('steps').hidden = true;
+      $('i-title').textContent = version ? `Updating to ${version}` : 'Updating Murmint';
+      $('i-lead').textContent = 'Working out how long this takes. Your settings and history stay as they are.';
+      $('note').textContent = 'Murmint opens again when this is done.';
     },
     done() { window.setup.progress(100, 'Done'); setTimeout(() => show(3), 450); },
     failed(msg) { const e = $('err'); e.style.display = 'block'; e.textContent = msg; $('status').textContent = 'Stopped'; },
   };
   show(0);
+  play();
   send({ cmd: 'ready' });
 </script>
 </body></html>

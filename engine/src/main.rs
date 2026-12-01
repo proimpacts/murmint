@@ -10,6 +10,7 @@ mod insertion;
 mod ipc;
 mod learn;
 mod edge;
+mod flux;
 mod murmint1;
 mod native;
 mod presets;
@@ -735,6 +736,7 @@ async fn main() {
                         clipboard::start(|ch, v| core::push(ch, "shell", v));
                         tokio::spawn(murmint1::boot());
                         tokio::spawn(edge::list());
+                        tokio::spawn(flux::list());
                         static UPDATES: std::sync::Once = std::sync::Once::new();
                         UPDATES.call_once(updater::start);
                         core::apply_hotkeys();

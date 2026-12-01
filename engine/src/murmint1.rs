@@ -661,7 +661,7 @@ async fn wait_ready(server: &Server, generation: u64) -> bool {
 
 // The server goes with the engine, even if the engine is killed
 #[cfg(windows)]
-fn tie_to_engine(child: &std::process::Child) {
+pub(crate) fn tie_to_engine(child: &std::process::Child) {
     use std::os::windows::io::AsRawHandle;
     use windows::Win32::Foundation::HANDLE;
     use windows::Win32::System::JobObjects::*;
@@ -686,7 +686,7 @@ fn tie_to_engine(child: &std::process::Child) {
     }
 }
 #[cfg(not(windows))]
-fn tie_to_engine(_: &std::process::Child) {}
+pub(crate) fn tie_to_engine(_: &std::process::Child) {}
 
 // ---- the proxy in front of it ----
 

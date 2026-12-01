@@ -15,12 +15,14 @@ fn mime(name: &str) -> &'static str {
     }
 }
 
-// Builds a page with the shared styles and every picture inlined.
+// Builds a page with the shared styles, the icons and every picture inlined.
 fn page(file: &str, out: &str) {
     let base = fs::read_to_string("ui/base.css").expect("ui/base.css");
+    let icons = fs::read_to_string("ui/icons.js").expect("ui/icons.js");
     let mut html = fs::read_to_string(Path::new("ui").join(file))
         .expect(file)
-        .replace("/* base.css */", &base);
+        .replace("/* base.css */", &base)
+        .replace("/* icons.js */", &icons);
     let mut map = Vec::new();
     let mut names: Vec<_> = fs::read_dir("ui/assets")
         .expect("ui/assets")

@@ -350,6 +350,13 @@ pub async fn ui(ch: &str, a: &[Value]) -> Value {
             native::handle("native_paste", &json!({})).await;
             json!(true)
         }
+        "local:status" if arg(0) == "flux" => crate::flux::status(),
+        "local:download" if arg(0) == "flux" => crate::flux::download(),
+        "local:cancel" if arg(0) == "flux" => {
+            crate::flux::cancel();
+            json!({})
+        }
+        "local:remove" if arg(0) == "flux" => crate::flux::remove().await,
         "local:status" if arg(0) == "edge" => crate::edge::status(),
         "local:download" if arg(0) == "edge" => crate::edge::download(),
         "local:cancel" if arg(0) == "edge" => {

@@ -1,6 +1,9 @@
 (function () {
   const { h, icon } = UI;
   const api = window.murmint;
+  // the window buttons go grey while the window is in the background, like on a Mac
+  addEventListener('blur', () => document.documentElement.classList.add('win-blur'));
+  addEventListener('focus', () => document.documentElement.classList.remove('win-blur'));
 
   const App = {
     S: null,
@@ -87,13 +90,24 @@
       if (window.Motion) Motion.navGlow(sb);
     },
 
-    // The bar across the top: the name on the left, whether dictation is ready on the right
+    // The minimize, maximize and close lights; the symbols show when the pointer is over them
+    windowLights() {
+      const glyph = (d) => {
+        const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+        svg.setAttribute('viewBox', '0 0 12 12');
+        svg.innerHTML = d;
+        return svg;
+      };
+      const winBtn = (cls, label, d, onClick) => h('button', { class: `wc ${cls}`, type: 'button', title: label, 'aria-label': label, on: { click: onClick } }, glyph(d));
+      return h('div', { class: 'tb-right wctl' },
+        winBtn('wc-min', 'Minimize', '<path d="M3.2 6h5.6"/>', api.win.minimize),
+        winBtn('wc-max', 'Maximize', '<path d="M3.2 3.2h3.4L3.2 6.6z M8.8 8.8H5.4l3.4-3.4z"/>', api.win.toggleMaximize),
+        winBtn('wc-close', 'Close', '<path d="M3.7 3.7l4.6 4.6M8.3 3.7L3.7 8.3"/>', api.win.close));
+    },
+
+    // The bar across the top: the name on the left, the window buttons on the right
     renderTitlebar() {
-      const ready = App.anyReady();
-      document.getElementById('titlebar').replaceChildren(
-        h('img', { src: '../assets/logo.svg', alt: '' }), h('b', null, 'Murmint'),
-        h('div', { class: 'tb-right' }, h('button', { class: 'tb-status', type: 'button', title: ready ? `Hold ${App.cfg().hotkeys.dictate} anywhere` : 'Open Models to set one up', on: { click: () => App.nav('models') } },
-          h('span', { class: `dot ${ready ? 'good' : 'warn'}` }), ready ? 'Ready to dictate' : 'No AI provider yet')));
+      document.getElementById('titlebar').replaceChildren(h('img', { src: '../assets/logo.svg', alt: '' }), h('b', null, 'Murmint'), App.windowLights());
     },
 
     render() {

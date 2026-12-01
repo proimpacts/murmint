@@ -43,7 +43,6 @@ class Windows {
       ...(MICA ? { backgroundMaterial: 'mica' } : {}),
       icon: BUILD('icon.png'),
       titleBarStyle: 'hidden',
-      titleBarOverlay: { color: MICA ? '#00000000' : th.bg, symbolColor: th.fg, height: 40 },
       webPreferences: { preload: path.join(__dirname, '..', 'preload.js'), contextIsolation: true, sandbox: true, spellcheck: false },
     });
     this.main.setMenuBarVisibility(false);
@@ -62,7 +61,6 @@ class Windows {
     if (!this.main || this.main.isDestroyed()) return;
     const th = THEME[this.resolvedTheme()];
     if (!MICA) this.main.setBackgroundColor(th.bg);
-    try { this.main.setTitleBarOverlay({ color: MICA ? '#00000000' : th.bg, symbolColor: th.fg, height: 40 }); } catch { }
   }
 
   createOverlay() {

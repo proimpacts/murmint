@@ -22,7 +22,8 @@
   }
 
   const rec = new Recorder({
-    onLevel: (rms) => { lvl = Math.min(1, rms * 9); },
+    // on a decibel scale, so quiet speech still moves the dots: silence (-58 dB) stays still, -18 dB is full
+    onLevel: (rms) => { lvl = Math.min(1, Math.max(0, (20 * Math.log10(Math.max(rms, 1e-6)) + 58) / 40)); },
     onSegment: api.sendSegment,
     onPreview: api.sendPreview,
     onCaption: (text) => showCaption(text),
